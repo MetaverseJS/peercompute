@@ -26,6 +26,7 @@ Read relevant files from `workflow/`, `arch/`, `test/`, `refs/`, and `log/log-su
 - `log/detail/`: one complete prompt and development record per branch, including exact prompt timestamp, concrete actions, files touched, commands run, test results, failures, and pivots. Replace `/` in the branch name with `--` for the filename (for example, `feature/vibe-plan-and-repo-hygiene` uses `log/detail/feature--vibe-plan-and-repo-hygiene.md`). Use `log/detail/_template.md` to start a branch log.
 - `refs/`: reference material that is actively used; link each reference from the plan or task that needs it.
 - `reports/`: dated technical status audits and regression reports linked from README or tasks.
+- `eXoPute/`: research and forward architecture specs for ExoPute native Supernodes, browser WASM WireGuard desktop networks, encrypted identity/VFS live cloning, and relay/TURN failover scaling.
 
 Use `todo/_template.md` when a task file is warranted. Delete unused template sections rather than filling them with boilerplate.
 

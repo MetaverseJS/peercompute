@@ -4,6 +4,11 @@ Concise reverse-chronological record of durable PeerCompute progress, decisions,
 
 > **Historical archive:** Pre-`vibe-plan` granular logs and test run logs are preserved in Git history at commit `c5c24a76` (`git show c5c24a76:plan/log.md` and `git show c5c24a76:plan/tests.md`).
 
+## 2026-11-26
+
+- **Authored `plan/eXoPute/` networking, supernode, WASM WireGuard, encrypted identity/VFS & relay scaling research suite (`research/exopute-networking-supernodes-wg`):**
+  - Created `plan/eXoPute/{README,01-native-supernodes,02-wasm-wireguard-desktop,03-encrypted-identity-vfs-sync,04-relay-turn-scaling-and-failover}.md` covering Root-subservient native Go Supernodes (`SupernodeDelegationCert` + dual-ACL SSRF-safe arbitrary socket relay + `pion/turn` + WG bridge), browser-born Rust `boringtun`+`smoltcp` WASM WireGuard reusing ExoMux's `[ Network ]` widget with single-use URL-fragment GUID invites and WG-authenticated WebRTC media/screensharing, BIP-39 seed + changeable username/password Argon2id `localStorage` vault + hybrid `localStorage`/IDB/OPFS encrypted VFS with multi-browser live cloning, and a concrete `secretworkshop.net` bottleneck audit + GCP Cloud Run WSS failover / Cloudflare Realtime TURN / Hetzner / Supernode offload cost model.
+
 ## 2026-11-25
 
 - **Restored `PeerCompute (GitHub)` at top of demo directory & committed conjecture calibration campaign (`main`, pushed to `origin/main`):**
