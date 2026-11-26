@@ -27,6 +27,7 @@
     ".": "./src/peercompute/index.js",
     "./core": "./src/peercompute/core.js",
     "./inference": "./src/peercompute/inference.js",
+    "./exopute": "./src/peercompute/exopute.js",
     "./*": "./*"
   },
   "files": [
