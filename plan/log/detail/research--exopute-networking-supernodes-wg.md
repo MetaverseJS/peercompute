@@ -43,3 +43,34 @@
 ### Open questions / next decisions
 
 - Whether to prioritize **Phase 0 (`secretworkshop.net` ephemeral TURN + Cloudflare TURN + Cloud Run emergency deploy)** or **Phase 1 (Encrypted Identity Vault + VFS in ExoWebTUI desktop)** first once ready to move from research into implementation.
+
+## 2026-11-26 00:18:47 AKST — Added Decentralized Friends & CubeChat-Style Peer Content Hosting Spec (`05-friends-and-peer-content-hosting.md`)
+
+- **Prompt time/date:** `2026-11-26 00:18:47 AKST` (`2026-11-26T00:18:47-09:00`)
+- **Prompt:** *"also maybe you could add friends. and even host files and content for other people on peercompute. this could work in a way similar to how cubechat 3d models are shared between peers."*
+
+### Actions & strategy
+
+- Inspected the exact CubeChat 3D model sharing stack in the repository:
+  - `demos/shared/agents/WorldGeneratedObjectNetwork.js` (`/peercompute/world-generated-objects/3.0.0`, authenticated reference-only direct Noise queries + revision rollback checks),
+  - `demos/shared/agents/WorldGeneratedObjectPresenter.js` (manifest-first inspection via `inspectPeerPackage` + `withArtifactRetention`),
+  - `peercompute/src/peercompute/networkManager/ArtifactProviderRecord.js` (`/peercompute/artifact-provider/1.0.0`, dual-signed Ed25519 application+artifact proofs + 60s TTL + replay window),
+  - `peercompute/src/peercompute/networkManager/IpfsArtifactTransport.js` (connection-gated private Helia/Bitswap + `_servingBlockstore()` CID allowlist proxy),
+  - `peercompute/src/peercompute/artifacts/ArtifactManifest.js` (`peercompute.artifact.manifest.v1`, canonical multi-file POSIX manifests up to `16 GiB`/file) and `GeneratedMeshDescriptor.js`.
+- Authored `plan/eXoPute/05-friends-and-peer-content-hosting.md` detailing:
+  - Bilateral Ed25519 Friends graph (`#friend=v1.` single-use GUID links + in-room add + X25519 pairwise opaque presence topics so relays never see the social graph + trust tiers integrated as a `Friends` group in ExoMux's `[ Network ]` widget).
+  - Generalizing CubeChat's 4-layer artifact sharing into `/exopute/hosted-catalog/1.0.0` + per-visibility blockstore allowlists (`public`, `friends`, `network:<id>`, `allowlist`) + secondary co-host `ArtifactProviderRecord` signing while preserving original author signatures.
+  - Three hosting modes: Friend Co-Hosting (with explicit per-friend disk/upload quotas, keeping content alive when the author sleeps), bounded multi-peer Swarm Re-Seeding over Helia Bitswap, and Mutual Encrypted Backup Swaps with lightweight Proof-of-Storage challenges, plus strict XSS/iframe-sandbox/consent/browser-tab-sleep guardrails.
+- Cross-linked Doc 05 in `plan/eXoPute/README.md`, `plan/eXoPute/02-wasm-wireguard-desktop.md`, and `plan/log/log-summary.md`.
+
+### Files touched
+
+- `plan/eXoPute/05-friends-and-peer-content-hosting.md`
+- `plan/eXoPute/README.md`
+- `plan/eXoPute/02-wasm-wireguard-desktop.md`
+- `plan/log/log-summary.md`
+- `plan/log/detail/research--exopute-networking-supernodes-wg.md`
+
+### Commands & test results
+
+- Validated all 6 files in `plan/eXoPute/` (balanced fences, valid relative markdown links) and committed locally on `research/exopute-networking-supernodes-wg`.

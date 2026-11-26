@@ -12,6 +12,7 @@
 | 02 | [02-wasm-wireguard-desktop.md](02-wasm-wireguard-desktop.md) | How users create browser-born WASM WireGuard networks inside the PeerCompute ExoWebTUI desktop, reuse ExoMux's `[ Network ]` widget, admit individuals via single-use GUID links, persist membership/presence, and run file sharing, chat, videochat, and screensharing. |
 | 03 | [03-encrypted-identity-vfs-sync.md](03-encrypted-identity-vfs-sync.md) | How a BIP-39 seed phrase generates the master root key unlocked by a changeable username and password, how encrypted files and folders live across `localStorage` + IndexedDB/OPFS, and how two simultaneously logged-in browsers live-clone and back up each other's files and identity. |
 | 04 | [04-relay-turn-scaling-and-failover.md](04-relay-turn-scaling-and-failover.md) | How to scale the `secretworkshop.net` Linode relay/STUN/TURN/ICE stack, exact costs and hard limits of a GCP Cloud Run failover service, why Cloudflare TURN + Hetzner fill Cloud Run's UDP gap, and how user Supernodes slash cloud scaling costs. |
+| 05 | [05-friends-and-peer-content-hosting.md](05-friends-and-peer-content-hosting.md) | How to add a decentralized Friends graph inside `[ Network ]` and let peers publish, browse, swarm-seed, and co-host files/content for each other by directly generalizing CubeChat's verified `ArtifactStore` / `ArtifactProviderRecord` / `IpfsArtifactTransport` 3D model sharing stack. |
 
 ## End-to-End Architecture Overview
 
@@ -82,6 +83,10 @@ flowchart TD
    - Pair Cloud Run signaling with **Cloudflare Realtime TURN** (`$0` idle, **1 TB/mo free**, `$0.05/GB` overage, ephemeral credentials — also fixing `config/relay.json`'s current publicly exposed `peer:compute` TURN credentials and `total-quota=200` ceiling!) and optional cheap Hetzner coturn (`~€4–€8/mo` for 20 TB).
    - **User Native Supernodes** shift the bulk of relay/TURN/WG egress off centralized infrastructure: 50 community supernodes conservatively absorb 10+ TB/mo at **$0 operator cloud cost**.
 
+5. **Friends & Peer Content Hosting directly extend CubeChat's verified 3D model sharing stack ([05-friends-and-peer-content-hosting.md](05-friends-and-peer-content-hosting.md)):**
+   - A bilateral Ed25519 **Friends** graph (added via single-use `#friend=v1.` GUID links or direct in-room handshakes, with private X25519-derived pairwise presence topics so relays never see the social graph) sits alongside WireGuard Networks inside the ExoMux `[ Network ]` widget.
+   - Peer content hosting reuses PeerCompute's existing `ArtifactManifest` (`peercompute.artifact.manifest.v1`), `WorldGeneratedObjectNetwork`-style direct authenticated catalogs (`/exopute/hosted-catalog/1.0.0`), dual-signed `ArtifactProviderRecord` proofs, and visibility-scoped `IpfsArtifactTransport` Bitswap blockstores — enabling friend co-hosting (keeping content alive while the author sleeps), bounded swarm re-seeding, and tit-for-tat blind encrypted backup swaps.
+
 ## Alignment With PeerCompute / ExoPute Invariants
 
 - **Clean `peercompute/core` boundary (`plan/plan.md`):** Keep WASM WireGuard (`boringtun` + `smoltcp`) in a separate optional entrypoint/package (e.g., `peercompute/wireguard` or `@exopute/wireguard`) so `peercompute/core` maintains its strict **`0 .wasm`** bundle invariant.
@@ -96,4 +101,4 @@ flowchart TD
 | **Phase 1 (Identity + VFS)** | Implement BIP-39 + Argon2id (`@noble/hashes`) encrypted `localStorage` vault, changeable username/password, and encrypted Yjs/OPFS File Explorer + Text Editor in ExoWebTUI desktop. | Persistent user identity and local encrypted workspace across browser reloads. |
 | **Phase 2 (WASM WG + ExoMux Widget)** | Compile `boringtun` + `smoltcp` WASM worker over WebRTC DataChannels, port ExoMux's `[ Network ]` widget to `demos/gallery/`, ship per-individual GUID invite admission + presence + file drop + chat. | Browser-born private WireGuard networks directly inside the ExoWebTUI desktop. |
 | **Phase 3 (Native Supernodes)** | Build unified Go `exopute-supernode` binary (`relay-go` + `pion/turn` + WG gateway + ACL socket relay) + Root Node `SupernodeDelegationCert` signer/registry + systemd/macOS/Windows installers. | Community-scaled transit offloading + seamless browser↔native WireGuard connectivity. |
-| **Phase 4 (Media + Live Multi-Browser Cloning)** | Add WG-authenticated WebRTC videochat/screensharing windows, QR/GUID device cloning, live 2-browser VFS self-backup, and blind encrypted Supernode backup pinning. | Full self-hosted personal cloud & P2P collaboration desktop. |
+| **Phase 4 (Media, Friends, Hosting & Live Cloning)** | Add WG-authenticated WebRTC videochat/screensharing windows, decentralized Friends + CubeChat-style peer content co-hosting/seeding, QR/GUID device cloning, live 2-browser VFS self-backup, and blind encrypted Supernode backup pinning. | Full self-hosted personal cloud, social content-hosting swarm & P2P collaboration desktop. |

@@ -223,6 +223,7 @@ All four collaborative features run as native **ExoWebTUI windows** inside `demo
 ### 5.1 File Sharing (Peer-to-Peer & Shared Network Drives)
 - **Quick Send (ExoMux Drop/Paste Pattern):** Drag a file onto a peer row in `[ Network ]` or click `Send File...`. File is chunked (`256 KB`), hashed into content-addressed blocks (`ArtifactStore`), and streamed over a `smoltcp` TCP socket inside the WASM WireGuard tunnel (or direct libp2p unicast `/peercompute/direct/1.0.0` encrypted with peer session key) with pause/resume, SHA-256 verification, and retro terminal progress bar.
 - **Browse Shared Folders:** Each user can mark selected folders from their Encrypted VFS (Doc 03) as `shared-with: <networkId>`. Peers browse the read-only or read-write shared directory tree via an ExoWebTUI File Browser window and pull files on demand.
+- **Friends & Peer Content Hosting (CubeChat Artifact Model):** See [05-friends-and-peer-content-hosting.md](05-friends-and-peer-content-hosting.md) for adding a top-level `Friends` tree group inside `[ Network ]`, publishing multi-file bundles via `ArtifactManifest` + `IpfsArtifactTransport`, and letting friends or Supernodes co-host/re-seed content even when the author goes offline.
 
 ### 5.2 Chat (1:1 DM & Network Channels)
 - Built on PeerCompute's existing `StateManager` + `Yjs` CRDT (`y-indexeddb` persistence) scoped strictly to the WireGuard network's `networkEpochKey` (channels) or pairwise X25519 shared secret (1:1 DMs).
