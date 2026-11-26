@@ -1,0 +1,16 @@
+{
+  "name": "@exopute/wireguard-wasm",
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "Browser-native Rust WASM WireGuard Noise_IKpsk2 tunnel engine for eXoPute.",
+  "main": "./src/wireguardWasm.js",
+  "exports": {
+    ".": "./src/wireguardWasm.js",
+    "./wasm": "./dist/exopute_wireguard.wasm"
+  },
+  "scripts": {
+    "build:wasm": "cargo build --manifest-path rust/Cargo.toml --target wasm32-unknown-unknown --release && mkdir -p dist && cp rust/target/wasm32-unknown-unknown/release/exopute_wireguard_wasm.wasm dist/exopute_wireguard.wasm",
+    "test:rust": "cargo test --manifest-path rust/Cargo.toml"
+  }
+}

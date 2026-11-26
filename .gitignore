@@ -35,3 +35,6 @@ demos/.dev-relay/
 
 # Chaos-lab run artifacts
 net-chaos-lab/artifacts/
+
+# Rust build artifacts (compiled .wasm outputs live under dist/)
+packages/exopute-wireguard-wasm/rust/target/
