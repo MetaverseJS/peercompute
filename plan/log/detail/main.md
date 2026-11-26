@@ -217,3 +217,20 @@
   - Headless Chrome `gallery-browser.mjs` + `guide-interaction-browser.mjs`: **7/7 pass** (desktop 1366×900, mobile 390×844, HTML JS on/off, `PeerCompute (GitHub)` top item + diagram + external link verified).
   - Headless Chrome `gallery-overlays-browser.mjs`: **6/6 pass**; `workspaceBoundary` + `coreEntrypoint`: **6/6 pass**.
 - **Commit & Push:** Committed conjecture campaign and gallery GitHub link cleanly on `main` and pushed `main` to `origin/main` (triggering GitHub Actions Pages deploy).
+
+
+## 2026-11-25 14:28:18 AKST — Checked npm Availability for `ulg`
+
+- **Prompt time/date:** `2026-11-25 14:28:18 AKST` (`2026-11-25T14:28:18-09:00`)
+- **Prompt:** *"is ULG taken on npm?"*
+- **Actions:** Read-only npm registry check (`npm view ulg`, `registry.npmjs.org` HTTP status for `ulg`, `ulg-{js,core,engine,physics}`, punctuation variants `u-lg`/`ul-g`/`u_lg`/`u.lg`/etc., and `scope:ulg` search). All returned `404` / `0` packages; `ulg` (lowercase) is available. No source files modified.
+
+
+## 2026-11-25 15:14:10 AKST — Cleaned Up All Unused Merged PeerCompute Worktrees (~6.2 GB Freed)
+
+- **Prompt time/date:** `2026-11-25 15:14:10 AKST` (`2026-11-25T15:14:10-09:00`)
+- **Prompt:** *"can you cleanup the old nolonger used worktrees you made?"*
+- **Actions:**
+  - Verified all three secondary worktrees were completely clean, had `0` unmerged commits vs `main`, and had no active processes.
+  - Removed `/home/cos/projects/peercompute-core-hardening` (`2.5G`, merged `6021d112`), `/home/cos/projects/peercompute-exowebtui` (`703M`, merged `ecf24084`), and `/home/cos/.cache/peercompute-hermes-release-20261118/candidate` (`3.0G`, detached `12fa545b` on `main`, preserving sibling `.log`/`.jpg` audit files), ran `git worktree prune`, and deleted the merged local branches `feature/core-crdt-network-hardening` and `feature/exowebtui-demo-gallery`.
+  - Confirmed `git worktree list` now contains only `/home/cos/projects/peercompute [main]`.
