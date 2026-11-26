@@ -676,6 +676,17 @@ void main() {
     },
     banner: { js: `/*! Built from Exotui ${revision}. See exowebtui-LICENSE.txt. */` },
   });
+  await build({
+    absWorkingDir: root,
+    entryPoints: ['demos/gallery/exopute/exoputeHost.js'],
+    outfile: 'docs/assets/exopute-desktop.js',
+    format: 'esm', platform: 'browser', target: 'es2022', bundle: true, minify: true,
+    banner: { js: '/*! eXoPute Desktop Host (WASM WireGuard + Encrypted Identity/VFS + Friends/Hosting). */' },
+  });
+  await writeFile(
+    path.join(root, 'docs/assets/exopute_wireguard.wasm'),
+    await readFile(path.join(root, 'packages/exopute-wireguard-wasm/dist/exopute_wireguard.wasm'))
+  );
   // Direct guide links can be a returning user's first visit to this build.
   // Resolve their saved theme from exactly the same palette catalog as the shell.
   const themeModule = path.join(source, 'guide-theme-catalog.mjs');

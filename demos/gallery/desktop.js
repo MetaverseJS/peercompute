@@ -97,6 +97,8 @@ async function mountDesktop(viewport, atlas) {
   const themeListeners = new Set();
   const hostSessions = new Map();
   const hostBooting = new Map();
+  let exoputeSession = null;
+  let exoputeBooting = null;
   const focusDesktop = () => presenter.focus();
   function openAtlas() { desktop.openWindow(catalog.id); focusDesktop(); }
   const guides = new Map();
@@ -250,9 +252,77 @@ async function mountDesktop(viewport, atlas) {
     input.focus();
     input.select();
   }
+  function openExoputePanel(panelId = 'exopute-network', incomingFragment = '') {
+    if (exoputeSession) {
+      exoputeSession.openPanel(panelId);
+      if (incomingFragment) void exoputeSession.handleIncomingFragment(incomingFragment);
+      presenter.shader?.requestRedraw?.();
+      return;
+    }
+    if (exoputeBooting) {
+      void exoputeBooting.then(() => {
+        exoputeSession?.openPanel(panelId);
+        if (incomingFragment) void exoputeSession?.handleIncomingFragment(incomingFragment);
+      });
+      return;
+    }
+    const modUrl = new URL('./exopute-desktop.js', import.meta.url).href;
+    const hostBridge = {
+      openAtlas,
+      getTheme: () => currentTheme,
+      onThemeChange(listener) {
+        themeListeners.add(listener);
+        return () => themeListeners.delete(listener);
+      },
+      getBodyBounds: () => desktopBodyBounds(),
+      openNativeWindow(options) {
+        frames.openNativeWindow(options);
+        desktop.openWindow(options.id);
+        if (options.rect) {
+          placeDesktopWindows([{ id: options.id, rect: options.rect, focus: true }]);
+        }
+        presenter.shader?.requestRedraw?.();
+      },
+      focusWindow(winId) {
+        focusDesktopWindow(winId);
+        presenter.shader?.requestRedraw?.();
+      },
+      closeWindow(winId) {
+        closeDesktopWindow(winId);
+        frames.closeNativeWindow(winId);
+        presenter.shader?.requestRedraw?.();
+      },
+      placeWindows(placements) {
+        placeDesktopWindows(placements);
+        presenter.shader?.requestRedraw?.();
+      },
+      onDisposed() {
+        exoputeSession = null;
+      }
+    };
+    exoputeBooting = import(modUrl).then(async ({ mountExoputeHost }) => {
+      if (stopped) return;
+      exoputeSession = await mountExoputeHost(hostBridge, {
+        initialPanel: panelId,
+        incomingFragment,
+        wasmUrl: new URL('./exopute_wireguard.wasm', import.meta.url).href
+      });
+    }).catch((error) => {
+      console.warn('Failed to load eXoPute desktop host:', error);
+    }).finally(() => {
+      exoputeBooting = null;
+    });
+  }
+
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const menuLinks = entries.map(entry => ({ id: entry.id, title: entry.title,
-    summary: entry.description, href: entry.href }));
+  const menuLinks = [
+    { id: 'exopute-network', title: 'eXoPute [ Network ]', summary: 'WASM WireGuard networks, GUID invites & Friends', href: '#exopute:network' },
+    { id: 'exopute-vault', title: 'eXoPute [ Vault ]', summary: 'Encrypted seed-phrase identity & multi-browser clone', href: '#exopute:vault' },
+    { id: 'exopute-files', title: 'eXoPute [ Files ]', summary: 'Encrypted localStorage/IDB VFS & peer hosting', href: '#exopute:files' },
+    { id: 'exopute-comms', title: 'eXoPute [ Comms ]', summary: 'WG E2EE chat, videochat, screenshare & hosted browser', href: '#exopute:comms' },
+    ...entries.map(entry => ({ id: entry.id, title: entry.title,
+      summary: entry.description, href: entry.href }))
+  ];
   menuLinks.push({ id: 'source', title: 'Project source', summary: 'PeerCompute on GitHub', href: source.href },
     { id: 'plain', title: 'HTML directory', summary: 'Browse accessible direct links', href: plainUrl });
 
@@ -280,6 +350,10 @@ async function mountDesktop(viewport, atlas) {
     } }],
     copyText: copyBrowserText, selectionText: () => getSelection()?.toString() ?? '',
     openExternal(href) {
+      if (href === '#exopute:network') { openExoputePanel('exopute-network'); return; }
+      if (href === '#exopute:vault') { openExoputePanel('exopute-vault'); return; }
+      if (href === '#exopute:files') { openExoputePanel('exopute-files'); return; }
+      if (href === '#exopute:comms') { openExoputePanel('exopute-comms'); return; }
       const entry = entries.find(demo => demo.href === href);
       if (entry) openDemo(entry.id);
       else if (href === source.href) source.click();
@@ -331,6 +405,8 @@ async function mountDesktop(viewport, atlas) {
     for (const off of remove) off();
     for (const session of [...hostSessions.values()]) void session.dispose?.();
     hostSessions.clear();
+    exoputeSession?.dispose?.();
+    exoputeSession = null;
     themeListeners.clear();
     activeWallpaper?.dispose();
     retired = true;
@@ -390,6 +466,17 @@ async function mountDesktop(viewport, atlas) {
     document.documentElement.classList.add('exowebtui-ready');
     atlas.hidden = true;
     focusDesktop();
+    // Auto-launch eXoPute when opened with an invite, friend, clone-pair, or content URL fragment,
+    // and scrub the secret fragment immediately from location.hash!
+    const initialHash = location.hash || '';
+    if (/^#(?:wg-invite|friend|pair|content)=v1\./.test(initialHash) || initialHash.startsWith('#exopute:')) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
+      const panel = initialHash.startsWith('#pair=v1.') || initialHash === '#exopute:vault'
+        ? 'exopute-vault'
+        : (initialHash === '#exopute:files' ? 'exopute-files' : (initialHash === '#exopute:comms' ? 'exopute-comms' : 'exopute-network'));
+      openExoputePanel(panel, /^#(?:wg-invite|friend|pair|content)=v1\./.test(initialHash) ? initialHash : '');
+    }
+    window.__openExopute = openExoputePanel;
     animation = requestAnimationFrame(tick);
     window.addEventListener('pagehide', event => { if (!event.persisted) dispose(); }, options);
   } catch (error) { fallback(error); }

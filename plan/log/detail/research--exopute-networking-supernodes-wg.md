@@ -74,3 +74,48 @@
 ### Commands & test results
 
 - Validated all 6 files in `plan/eXoPute/` (balanced fences, valid relative markdown links) and committed locally on `research/exopute-networking-supernodes-wg`.
+
+## 2026-11-26 00:43:40 AKST — Built Full-Stack eXoPute MVP Across All 5 Pillars
+
+- **Prompt time/date:** `2026-11-26 00:43:40 AKST` (`2026-11-26T00:43:40-09:00`)
+- **Prompt:** *"why don't you take a stab at building it."*
+
+### Actions & strategy
+
+- Refreshed ICC stores (`icc reindex --repo peercompute --full` → `FRESH`) and registered durable task via `codebase_work`.
+- Installed Rust `wasm32-unknown-unknown` target via `rustup` and built all 5 vertical slices incrementally with local clean commits:
+  1. **Slice 1 — Phase 0 TURN Hardening & Cloud Run / Cloudflare Failover (`b15e15a7`):**
+     - Added RFC 8489 `use-auth-secret` ephemeral TURN credentials, `user-quota`, `max-bps`, and SSRF `denied-peer-ip` rules to `scripts/start-turn-prod.sh` (fully backward-compatible with `backend-server.test.js`).
+     - Created `deploy/cloud-run-relay/{Dockerfile,deploy.sh,cloudflare-failover-worker.js,README.md}` enforcing `RELAY_CONTROL_ONLY_MODE=1`, `RELAY_CIRCUIT_DATA_MB=2`, `--min-instances=0`, `--timeout=3600`, health-probed failover routing, and ephemeral HMAC-SHA1 / Cloudflare Realtime TURN minting.
+     - Added `demos/tests/exopute-failover.test.mjs`.
+  2. **Slice 2 — Root-Subservient Native Go Supernode (`services/supernode/`, `8722a11c`):**
+     - Built a standalone Go 1.24 daemon (`exopute-supernode`, `30 MB` binary) implementing Ed25519 `SupernodeDelegationCert` & `RevocationList` verification (`delegation.go`), dual-gate SSRF-protected `/exopute/socket-relay/1.0.0` for TCP/UDP/Unix sockets with signed `SocketGrant` + byte-quota metering (`socket_relay.go`), embedded `pion/turn/v4` RFC 8489 ephemeral TURN (`turn_bridge.go`), blind `/exopute/wg-bridge/1.0.0` WireGuard UDP↔stream frame bridge (`wg_bridge.go`), libp2p Circuit-Relay v2 + HTTP `/health` & `/supernode-info.json` (`main.go`), and live Go integration tests (`supernode_test.go`).
+  3. **Slice 3 — Pure-Rust WASM WireGuard Engine (`packages/exopute-wireguard-wasm/`, `ad888317`):**
+     - Implemented RFC 7693 BLAKE2s (`blake2s.rs`), RFC 8439 ChaCha20-Poly1305 (`chacha20poly1305.rs`), RFC 7748 X25519 (`x25519.rs`), and WireGuard `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` Type 1/2/4 packets + 64-bit sliding replay window (`noise.rs`, `lib.rs`).
+     - Compiled to `packages/exopute-wireguard-wasm/dist/exopute_wireguard.wasm` (`42 KB` raw / `17.4 KB` gzipped) with vanilla ES6 loader `src/wireguardWasm.js` and Node WebAssembly test `tests/wireguardWasm.test.mjs`.
+  4. **Slice 4 — Optional `peercompute/exopute` Library (`fa0496ec`):**
+     - Exported `peercompute/exopute` separately from `peercompute/core` (preserving `0 .wasm` in `peercompute/core`).
+     - Implemented `cryptoHelpers.js`, `identityVault.js` (checksummed seed phrase, Argon2id KEK in `localStorage`, changeable username & password without touching root keys, per-browser certified `DeviceWGKey`, 6-digit SAS live 2-browser device cloning), `encryptedVfs.js` (encrypted Yjs directory tree + `256 KB` AES-256-GCM CID chunks + shadow-YDoc deterministic `.conflict-*` conflict preservation + blind backup bundle), `wireguardMesh.js` (browser-born WASM WG networks, `#wg-invite=v1.` pre-signed & live-approval single-use GUID admission, epoch/rendezvous revocation, E2EE chat, file drop, WG-authenticated WebRTC DTLS-fingerprint media signaling), `friendsAndHosting.js` (`#friend=v1.`, opaque X25519 pairwise presence topics, CubeChat-style `ArtifactManifest` hosting with scoped visibility allowlists, friend co-hosting quotas, secondary signed provider proofs, Proof-of-Storage audits, one-click purge), and `networkTreeAdapter.js` (ExoMux `[ Network ]` key-stripping normalizer).
+     - Fixed a real Yjs LWW tie-break edge case caught by `exopute.test.js` by diffing incoming sync deltas in a shadow `Y.Doc` before merge so concurrent offline file edits are deterministically preserved as `.conflict-*` siblings regardless of `clientID`.
+  5. **Slice 5 — ExoWebTUI Desktop Integration & Live 2-Browser Chrome E2E:**
+     - Added lazy-loaded native ExoWebTUI desktop windows (`[ Network ]`, `[ Vault ]`, `[ Files ]`, `[ Comms ]`) under `demos/gallery/exopute/{exoputeHost.js,transportBridge.js}` wired into `demos/gallery/desktop.js` Start menu + URL fragment auto-handling/scrubbing (`#wg-invite=v1.`, `#friend=v1.`, `#pair=v1.`, `#content=v1.`) and `scripts/build-gallery.mjs` (`docs/assets/exopute-desktop.js` + `docs/assets/exopute_wireguard.wasm`), keeping `docs/assets/exowebtui.js` lean (`949 KB`) and `docs/index.html` tile order untouched.
+     - Fixed two real browser bundler/runtime issues caught during build & E2E: obfuscated Node-only `node:fs/promises` dynamic import in `wireguardWasm.js` for `esbuild` browser bundling, and normalized full URLs in `handleIncomingFragment()` in `exoputeHost.js`.
+
+### Files touched
+
+- `scripts/start-turn-prod.sh`, `deploy/cloud-run-relay/{Dockerfile,deploy.sh,cloudflare-failover-worker.js,README.md}`, `demos/tests/exopute-failover.test.mjs`
+- `services/supernode/{go.mod,go.sum,delegation.go,socket_relay.go,turn_bridge.go,wg_bridge.go,main.go,supernode_test.go,README.md}`
+- `packages/exopute-wireguard-wasm/{package.json,README.md,rust/Cargo.toml,rust/Cargo.lock,rust/src/{lib,blake2s,chacha20poly1305,x25519,noise}.rs,dist/exopute_wireguard.wasm,src/wireguardWasm.js,tests/wireguardWasm.test.mjs}`
+- `peercompute/package.json`, `peercompute/src/peercompute/exopute.js`, `peercompute/src/peercompute/exopute/{cryptoHelpers,identityVault,encryptedVfs,wireguardMesh,friendsAndHosting,networkTreeAdapter}.js`, `peercompute/tests/unit/exopute.test.js`
+- `demos/gallery/desktop.js`, `demos/gallery/exopute/{exoputeHost,transportBridge}.js`, `scripts/build-gallery.mjs`, `demos/tests/exopute-desktop-browser.mjs`
+- `.gitignore`, `plan/eXoPute/README.md`, `plan/log/log-summary.md`, `plan/log/detail/research--exopute-networking-supernodes-wg.md`
+
+### Commands & test results
+
+- `cd services/supernode && go test -v -count=1 ./... && go build` — **PASS (3/3 live Go integration tests, 30 MB binary)**.
+- `cd packages/exopute-wireguard-wasm && cargo test && npm run build:wasm && node --test tests/wireguardWasm.test.mjs` — **PASS (4/4 RFC Rust tests + 1/1 Node WebAssembly test, 42 KB raw / 17.4 KB gz `.wasm`)**.
+- `node --test peercompute/tests/unit/exopute.test.js peercompute/tests/unit/workspaceBoundary.test.js peercompute/tests/unit/coreEntrypoint.test.js` — **PASS (10/10)**.
+- `node --test demos/tests/exopute-failover.test.mjs demos/tests/backend-server.test.js demos/tests/demo-release.test.js` — **PASS (30/30)**.
+- `npm run build:gallery` — **PASS** (`docs/assets/exowebtui.js` 949 KB, `docs/assets/exopute-desktop.js` 2.1 MB lazy-loaded, `docs/assets/exopute_wireguard.wasm` 42 KB).
+- `CHROME_BIN=/usr/bin/google-chrome node --test demos/tests/gallery-browser.mjs demos/tests/gallery-overlays-browser.mjs` — **PASS (12/12 existing gallery Chrome tests)**.
+- `CHROME_BIN=/usr/bin/google-chrome node --test demos/tests/exopute-desktop-browser.mjs` — **PASS (1/1 live 2-browser Chrome E2E: vault/VFS reload, Rust WASM WG GUID invite + E2EE chat, friends & CubeChat-style co-hosting, 0 page errors)**.

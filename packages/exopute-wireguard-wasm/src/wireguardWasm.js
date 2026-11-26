@@ -53,7 +53,8 @@ async function loadDefaultWasmBytes(wasmUrl) {
     : new URL('../dist/exopute_wireguard.wasm', import.meta.url);
 
   if (url.protocol === 'file:' && typeof process !== 'undefined' && process.versions?.node) {
-    const fs = await import('node:fs/promises');
+    const fsSpec = 'node:' + 'fs/promises';
+    const fs = await import(/* @vite-ignore */ fsSpec);
     return new Uint8Array(await fs.readFile(url));
   }
   const response = await fetch(url);
