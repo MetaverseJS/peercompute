@@ -136,7 +136,11 @@ turn_listen_ip6="${PCSERVER_TURN_LISTEN_IP6:-}"
 turn_min_port="${PCSERVER_TURN_MIN_PORT:-49152}"
 turn_max_port="${PCSERVER_TURN_MAX_PORT:-65535}"
 turn_total_quota="${PCSERVER_TURN_TOTAL_QUOTA:-200}"
+turn_user_quota="${PCSERVER_TURN_USER_QUOTA:-16}"
 turn_bps_capacity="${PCSERVER_TURN_BPS_CAPACITY:-0}"
+turn_max_bps="${PCSERVER_TURN_MAX_BPS:-0}"
+turn_auth_secret="${PCSERVER_TURN_AUTH_SECRET:-}"
+turn_deny_private_peers="${PCSERVER_TURN_DENY_PRIVATE_PEERS:-1}"
 turn_external_ip="${PCSERVER_TURN_EXTERNAL_IP:-}"
 turn_relay_ip="${PCSERVER_TURN_RELAY_IP:-}"
 if [[ -z "$turn_external_ip" && -n "$cfg_public_host" ]] && is_ip_literal "$cfg_public_host"; then
@@ -160,8 +164,19 @@ fi
 config_lines=(
   "listening-port=${turn_port}"
   "fingerprint"
-  "lt-cred-mech"
-  "user=${turn_username}:${turn_credential}"
+)
+if [[ -n "$turn_auth_secret" ]]; then
+  config_lines+=(
+    "use-auth-secret"
+    "static-auth-secret=${turn_auth_secret}"
+  )
+else
+  config_lines+=(
+    "lt-cred-mech"
+    "user=${turn_username}:${turn_credential}"
+  )
+fi
+config_lines+=(
   "realm=${turn_realm}"
   "stale-nonce"
   "no-loopback-peers"
@@ -174,6 +189,27 @@ config_lines=(
   "simple-log"
   "log-file=stdout"
 )
+
+if [[ "$turn_user_quota" =~ ^[0-9]+$ ]] && (( turn_user_quota > 0 )); then
+  config_lines+=("user-quota=${turn_user_quota}")
+fi
+if [[ "$turn_max_bps" =~ ^[0-9]+$ ]] && (( turn_max_bps > 0 )); then
+  config_lines+=("max-bps=${turn_max_bps}")
+fi
+case "$turn_deny_private_peers" in
+  0|[Ff][Aa][Ll][Ss][Ee]|[Nn][Oo]) ;;
+  *)
+    config_lines+=(
+      "denied-peer-ip=10.0.0.0-10.255.255.255"
+      "denied-peer-ip=172.16.0.0-172.31.255.255"
+      "denied-peer-ip=192.168.0.0-192.168.255.255"
+      "denied-peer-ip=169.254.0.0-169.254.255.255"
+      "denied-peer-ip=100.64.0.0-100.127.255.255"
+      "denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+      "denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+    )
+    ;;
+esac
 
 if [[ -n "$turn_listen_ip" ]]; then
   config_lines+=("listening-ip=${turn_listen_ip}")
