@@ -18,6 +18,8 @@ import {
 export const MOTHRA_WIRE_MAGIC = 0x4d545241; // 'MTRA'
 export const MOTHRA_PACKET_ACTIVATION = 1;
 export const MOTHRA_PACKET_DILOCO_DELTA = 2;
+export const MOTHRA_PACKET_CA_HEARTBEAT = 3;
+export const MOTHRA_PACKET_TOPLOC_PROOF = 4;
 
 /**
  * WebGPU WGSL LoRA/Adapter inner-step forward + backward SGD kernel (exact 3-stage).

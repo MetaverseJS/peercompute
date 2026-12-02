@@ -13,6 +13,8 @@
  * - Fail-closed browser hostility gates: `GPUDeviceLost`, WASM linear-memory cap, tab `visibilityState`, and heartbeat TTL
  */
 
+import { verifyToplocProof } from './mothraCellularAutomata.js';
+
 export const MOTHRA_TENSORCORE_POOL_SCHEMA = 'peercompute.mothra_tensorcore_pool.v1';
 export const DILOCO_ROUND_RECEIPT_SCHEMA = 'peercompute.tensorcore_diloco_round.v1';
 export const ROUTING_HINT_SCHEMA = 'peercompute.mothra_routing_hint.v1';
@@ -528,7 +530,12 @@ export class MothraTensorCorePool {
    * DiLoCo outer step into the coordinator's staging buffer (never directly mutating
    * Xavier's canonical checkpoint).
    */
-  commitDiLoCoOuterStep(thetaGlobal, contributions, nowMs = Date.now()) {
+  commitDiLoCoOuterStep(
+    thetaGlobal,
+    contributions,
+    nowMs = Date.now(),
+    { referenceToplocProof = null, requireToplocForBrowserPeers = false } = {}
+  ) {
     const accepted = [];
     const droppedReasons = [];
 
@@ -546,6 +553,20 @@ export class MothraTensorCorePool {
       if ((c.innerStepsCompleted ?? 0) <= 0) {
         droppedReasons.push({ peerId: c.peerId, reason: 'zero_inner_steps' });
         continue;
+      }
+      // Tsotchke-chan directive (presence-2026-12-02-233156-2717):
+      // Require TOPLOC F_65521 polynomial activation-hash proof on untrusted browser peers
+      // whenever a reference proof is supplied or TOPLOC enforcement is enabled.
+      const enforceToploc = Boolean(
+        !peer.trustedGpuAnchor && (requireToplocForBrowserPeers || referenceToplocProof)
+      );
+      if (enforceToploc) {
+        const check = verifyToplocProof(c.toplocProof, referenceToplocProof);
+        if (!check.valid) {
+          droppedReasons.push({ peerId: c.peerId, reason: 'toploc_proof_failed', detail: check.reason });
+          this._logEvent('toploc_proof_failed', { peerId: c.peerId, detail: check.reason });
+          continue;
+        }
       }
       const vec = c.compressedDelta
         ? decompressDeltaSignSGD(c.compressedDelta)

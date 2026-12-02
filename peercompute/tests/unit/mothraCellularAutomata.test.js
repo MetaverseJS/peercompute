@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CA_LINK_TIER,
   CA_HEARTBEAT_BYTES,
+  TOPLOC_PRIME,
   caEdgeConductanceRef,
   caMigrationPotentialRef,
   caShouldMigrateRef,
@@ -13,8 +14,11 @@ import {
   decodeCAHeartbeat,
   computeToplocProof,
   verifyToplocProof,
+  sinkhornOptimalTransportPlacement,
+  StreamingDilocoCoordinator,
   MothraCellularAutomataEngine
 } from '../../src/peercompute/inference/mothraCellularAutomata.js';
+import { MothraTensorCorePool } from '../../src/peercompute/inference/mothraTensorCorePool.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -125,7 +129,8 @@ test('48-byte binary CA heartbeat codec rejects corruption, truncation, and Byza
   assert.throws(() => decodeCAHeartbeat(frame.subarray(0, 20)), /length/i);
 });
 
-test('TOPLOC activation proofs tolerate cross-GPU F32 jitter and reject tampered/poisoned rollouts', () => {
+test('TOPLOC activation proofs tolerate cross-GPU F32 jitter and reject tampered/poisoned rollouts', async () => {
+  const wasm = await loadWasmExports();
   const rng = mulberry32(1337);
   const refAct = new Float32Array(1024);
   const honestMetalAct = new Float32Array(1024);
@@ -144,9 +149,12 @@ test('TOPLOC activation proofs tolerate cross-GPU F32 jitter and reject tampered
   const honestProof = computeToplocProof(honestMetalAct, { topK: 32 });
   const badProof = computeToplocProof(tamperedAct, { topK: 32 });
 
+  assert.equal(refProof.prime, TOPLOC_PRIME);
+  assert.equal(refProof.proofBytes, 64, 'k=32 F_65521 polynomial proof must be exactly 64 bytes');
+
   const ok = verifyToplocProof(honestProof, refProof);
   assert.equal(ok.valid, true, `honest cross-GPU proof rejected: ${JSON.stringify(ok)}`);
-  assert.ok(ok.overlap >= 0.9, `expected >= 0.9 overlap, got ${ok.overlap}`);
+  assert.ok(ok.matchRatio >= 0.9, `expected >= 0.9 matchRatio, got ${ok.matchRatio}`);
 
   const fail = verifyToplocProof(badProof, refProof);
   assert.equal(fail.valid, false, 'tampered proof must be rejected');
@@ -155,6 +163,92 @@ test('TOPLOC activation proofs tolerate cross-GPU F32 jitter and reject tampered
   const nanAct = refAct.slice();
   nanAct[7] = Number.NaN;
   assert.throws(() => computeToplocProof(nanAct), /non-finite/i);
+
+  // Live MothraTensorCorePool.commitDiLoCoOuterStep TOPLOC enforcement
+  const pool = new MothraTensorCorePool(wasm, {
+    modelId: 'qllm-v8-native',
+    modelFamily: 'qllm',
+    sessionHash: 'toploc-live',
+    numLayers: 1,
+    expertsPerLayer: 16,
+    expertBytes: 16 * 1024 * 1024,
+    dilocoConfig: { quorumFloor: 3 }
+  });
+  const now = 10000;
+  for (const id of ['b1', 'b2', 'b3', 'evil-browser']) {
+    pool.registerPeer({ peerId: id, vramBudgetBytes: 256 * 1024 * 1024, maxBufferBytes: 256 * 1024 * 1024, nowMs: now });
+  }
+  const theta = new Float32Array(16).fill(1.0);
+  const delta = new Float32Array(16).fill(0.01);
+  const receipt = pool.commitDiLoCoOuterStep(
+    theta,
+    [
+      { peerId: 'b1', sessionHash: 'toploc-live', innerStepsCompleted: 4, delta, toplocProof: honestProof },
+      { peerId: 'b2', sessionHash: 'toploc-live', innerStepsCompleted: 4, delta, toplocProof: honestProof },
+      { peerId: 'b3', sessionHash: 'toploc-live', innerStepsCompleted: 4, delta, toplocProof: honestProof },
+      { peerId: 'evil-browser', sessionHash: 'toploc-live', innerStepsCompleted: 4, delta, toplocProof: badProof }
+    ],
+    now,
+    { referenceToplocProof: refProof, requireToplocForBrowserPeers: true }
+  );
+  assert.equal(receipt.committed, true, '3 honest TOPLOC peers should meet quorum');
+  assert.equal(receipt.surviving_ranks, 3);
+  assert.ok(
+    receipt.dropped.some((d) => d.peerId === 'evil-browser' && d.reason === 'toploc_proof_failed'),
+    'Byzantine browser peer with bad TOPLOC polynomial must be dropped before aggregation'
+  );
+});
+
+test('Log-domain Sinkhorn-Knopp Optimal Transport preserves marginals and assigns hot experts to V100 Supernode', () => {
+  const expertDemands = [5, 5, 1, 1, 1, 1, 1, 1];
+  const peerCapacities = [12, 3, 3, 2];
+  const costMatrix = [];
+  for (let e = 0; e < 8; e += 1) {
+    costMatrix.push(0.1, 0.4, 0.5, 0.9);
+  }
+  const res = sinkhornOptimalTransportPlacement({
+    expertDemands,
+    peerCapacities,
+    costMatrix,
+    epsilon: 0.05
+  });
+  assert.equal(res.plan.length, 32);
+  const totalD = expertDemands.reduce((a, b) => a + b, 0);
+  const totalC = peerCapacities.reduce((a, b) => a + b, 0);
+  for (let e = 0; e < 8; e += 1) {
+    let rowSum = 0;
+    for (let j = 0; j < 4; j += 1) rowSum += res.plan[e * 4 + j];
+    assert.ok(Math.abs(rowSum - expertDemands[e] / totalD) < 1e-4, `row marginal mismatch at ${e}`);
+  }
+  for (let j = 0; j < 4; j += 1) {
+    let colSum = 0;
+    for (let e = 0; e < 8; e += 1) colSum += res.plan[e * 4 + j];
+    assert.ok(Math.abs(colSum - peerCapacities[j] / totalC) < 1e-4, `col marginal mismatch at ${j}`);
+  }
+  assert.equal(res.assignments[0], 0);
+  assert.equal(res.assignments[1], 0);
+});
+
+test('CHOCO-GOSSIP Error-Feedback Streaming DiLoCo pipelines shards and conserves quantization residual', () => {
+  const coord = new StreamingDilocoCoordinator({ totalParams: 64, numShards: 4, outerLr: 0.7, momentum: 0.9 });
+  const globalW = new Float32Array(64).fill(1.0);
+  const fullDelta = new Float32Array(64).map((_, i) => (i % 2 === 0 ? 0.05 : -0.02));
+
+  let residualNorm = 0;
+  for (let s = 0; s < 4; s += 1) {
+    const pkt = coord.compressNextShard(fullDelta);
+    assert.equal(pkt.shardIdx, s);
+    assert.equal(pkt.length, 16);
+    const meanShard = new Float32Array(pkt.length);
+    for (let i = 0; i < pkt.length; i += 1) {
+      meanShard[i] = ((pkt.packed[i >>> 3] >>> (i & 7)) & 1) ? pkt.scale : -pkt.scale;
+    }
+    coord.applyStreamedShardUpdate(globalW, s, meanShard);
+  }
+  for (let i = 0; i < 64; i += 1) residualNorm += Math.abs(coord.errorFeedback[i]);
+  assert.equal(coord.shardsCompleted, 4);
+  assert.ok(residualNorm > 0, 'CHOCO error feedback buffer must retain quantization residuals');
+  assert.ok(Math.abs(globalW[0] - 1.0) > 1e-3, 'Streamed outer Nesterov must update global weights');
 });
 
 test('2-phase reservation tickets eliminate reassignment-conflict thundering herd on V100 Supernode', async () => {
