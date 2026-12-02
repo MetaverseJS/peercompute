@@ -88,5 +88,10 @@ export {
   InMemoryEncryptedPeerMesh,
   MOTHRA_DILOCO_PROTOCOL,
   MothraPeerRuntime,
-  WebGPUMothraExecutor
+  ReplayNonceGuard,
+  WebGPUMothraExecutor,
+  createLibp2pMothraTransport,
+  generatePeerSigningKeyPair,
+  signWirePacketEd25519,
+  verifyWirePacketEd25519
 } from './inference/mothraPeerRuntime.js';

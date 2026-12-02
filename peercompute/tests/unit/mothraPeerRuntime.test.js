@@ -6,7 +6,11 @@ import {
 } from '../../src/peercompute/inference/mothraTensorCorePool.js';
 import {
   InMemoryEncryptedPeerMesh,
-  MothraPeerRuntime
+  MothraPeerRuntime,
+  ReplayNonceGuard,
+  generatePeerSigningKeyPair,
+  signWirePacketEd25519,
+  verifyWirePacketEd25519
 } from '../../src/peercompute/inference/mothraPeerRuntime.js';
 
 test('MothraPeerRuntime executes live multi-peer MoE activation dispatch, GPUDeviceLost failover, and encrypted DiLoCo rounds', async () => {
@@ -88,4 +92,22 @@ test('MothraPeerRuntime executes live multi-peer MoE activation dispatch, GPUDev
       }),
     /Encrypted peer connection required/
   );
+});
+
+test('Ed25519 signing and monotonic (epoch, nonce) ReplayNonceGuard fail closed on tampering and replay', async () => {
+  const kp = await generatePeerSigningKeyPair();
+  const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+  const sig = await signWirePacketEd25519(kp.privateKey, payload);
+  assert.equal(await verifyWirePacketEd25519(kp.publicKey, payload, sig), true);
+
+  const tampered = payload.slice();
+  tampered[0] ^= 0x01;
+  assert.equal(await verifyWirePacketEd25519(kp.publicKey, tampered, sig), false);
+
+  const guard = new ReplayNonceGuard();
+  assert.equal(guard.admit('peer-1', 0, 1), true);
+  assert.equal(guard.admit('peer-1', 0, 1), false); // replay blocked
+  assert.equal(guard.admit('peer-1', 0, 2), true);
+  assert.equal(guard.admit('peer-1', 1, 0), true); // new epoch accepted
+  assert.equal(guard.admit('peer-1', 0, 99), false); // stale epoch blocked
 });

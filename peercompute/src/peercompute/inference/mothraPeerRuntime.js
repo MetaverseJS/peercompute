@@ -6,6 +6,8 @@
  * and falls back cleanly to Float32 reference execution when no WebGPU device fits.
  */
 
+import { lpStream } from '@libp2p/utils';
+import { encryptedConnection } from '../networkManager/inference/protocol.js';
 import {
   WGSL_DILOCO_OUTER_NESTEROV,
   WGSL_INT4_EXPERT_GEMV,
@@ -213,6 +215,93 @@ export class MothraPeerRuntime {
     const batch = this.pendingDeltas.splice(0, this.pendingDeltas.length);
     return this.pool.commitDiLoCoOuterStep(thetaGlobal, batch, nowMs);
   }
+}
+
+/**
+ * Monotonic (epoch, nonce) replay guard per peerId for DiLoCo delta packets.
+ */
+export class ReplayNonceGuard {
+  constructor() {
+    this.highWater = new Map(); // peerId -> { epoch, nonce }
+  }
+
+  admit(peerId, epoch, nonce) {
+    if (!Number.isSafeInteger(epoch) || epoch < 0 || !Number.isSafeInteger(nonce) || nonce < 0) {
+      return false;
+    }
+    const prev = this.highWater.get(peerId);
+    if (prev && (epoch < prev.epoch || (epoch === prev.epoch && nonce <= prev.nonce))) {
+      return false;
+    }
+    this.highWater.set(peerId, { epoch, nonce });
+    return true;
+  }
+}
+
+/**
+ * Generate an Ed25519 keypair via WebCrypto (works identically in Node 24 & browsers).
+ */
+export async function generatePeerSigningKeyPair() {
+  return globalThis.crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+}
+
+export async function signWirePacketEd25519(privateKey, frameBytes) {
+  const sig = await globalThis.crypto.subtle.sign({ name: 'Ed25519' }, privateKey, frameBytes);
+  return new Uint8Array(sig);
+}
+
+export async function verifyWirePacketEd25519(publicKey, frameBytes, signatureBytes) {
+  return globalThis.crypto.subtle.verify({ name: 'Ed25519' }, publicKey, signatureBytes, frameBytes);
+}
+
+/**
+ * Adapter binding PeerCompute's live NetworkManager.libp2p (Noise/TLS/WebRTC encrypted
+ * lpStream channels) directly to MothraPeerRuntime.
+ */
+export function createLibp2pMothraTransport(networkManager, { maxDataLength = 4 * 1024 * 1024 } = {}) {
+  const libp2p = networkManager?.libp2p ?? networkManager;
+  if (!libp2p?.handle || !libp2p?.dialProtocol) {
+    throw new Error('A libp2p instance (or NetworkManager with .libp2p) is required');
+  }
+  return {
+    async registerHandler(protocol, handler) {
+      await libp2p.handle(
+        protocol,
+        async (stream, connection) => {
+          const isEncrypted = encryptedConnection(connection);
+          const lp = lpStream(stream, { maxDataLength });
+          try {
+            const raw = await lp.read();
+            const frame = raw.subarray();
+            const reply = await handler(connection.remotePeer.toString(), frame, {
+              encrypted: isEncrypted
+            });
+            if (reply && reply.byteLength > 0) {
+              await lp.write(reply);
+            }
+          } finally {
+            await stream.close?.().catch?.(() => {});
+          }
+        },
+        { maxInboundStreams: 8, maxOutboundStreams: 8, runOnLimitedConnection: true }
+      );
+    },
+    async send(targetPeerId, protocol, frameBytes) {
+      const stream = await libp2p.dialProtocol(targetPeerId, protocol);
+      const lp = lpStream(stream, { maxDataLength });
+      try {
+        await lp.write(frameBytes);
+        try {
+          const reply = await lp.read();
+          return reply ? reply.subarray() : null;
+        } catch {
+          return null;
+        }
+      } finally {
+        await stream.close?.().catch?.(() => {});
+      }
+    }
+  };
 }
 
 /**
