@@ -508,6 +508,23 @@ export class MothraTensorCorePool {
       const vec = c.compressedDelta
         ? decompressDeltaSignSGD(c.compressedDelta)
         : c.delta;
+      if (!vec || vec.length !== thetaGlobal.length) {
+        droppedReasons.push({ peerId: c.peerId, reason: 'delta_length_mismatch' });
+        this._logEvent('delta_length_mismatch', { peerId: c.peerId });
+        continue;
+      }
+      let allFinite = true;
+      for (let i = 0; i < vec.length; i += 1) {
+        if (!Number.isFinite(vec[i])) {
+          allFinite = false;
+          break;
+        }
+      }
+      if (!allFinite) {
+        droppedReasons.push({ peerId: c.peerId, reason: 'non_finite_delta' });
+        this._logEvent('non_finite_delta', { peerId: c.peerId });
+        continue;
+      }
       accepted.push({ ...c, peer, vec, norm: l2Norm(vec) });
     }
 

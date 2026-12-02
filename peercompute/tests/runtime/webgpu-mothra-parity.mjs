@@ -24,27 +24,32 @@ const wasmPath = path.resolve(__dirname, '../../src/peercompute/inference/wasm/m
 
 async function main() {
   const wasmBytes = Array.from(await fs.readFile(wasmPath));
-  const inDim = 4;
-  const rank = 2;
-  const outDim = 4;
-  const lr = 0.05;
-  const xIn = [1.0, 0.5, -0.5, 1.0];
-  const yTarget = [1.0, -0.5, 0.25, 0.75];
-  const initA = [0.1, -0.1, 0.05, 0.1, -0.05, 0.1, 0.1, -0.05];
-  const initB = [0.1, 0.1, -0.1, 0.05, 0.05, -0.1, 0.1, 0.05];
+  const inDim = 256;
+  const rank = 16;
+  const outDim = 192;
+  const lr = 0.02;
+  const steps = 10;
+  const xIn = Array.from({ length: inDim }, (_, i) => Math.sin(i * 0.13) * 0.5);
+  const yTarget = Array.from({ length: outDim }, (_, i) => Math.cos(i * 0.17) * 0.5);
+  const initA = Array.from({ length: rank * inDim }, (_, i) => Math.sin(i * 0.07) * 0.05);
+  const initB = Array.from({ length: outDim * rank }, (_, i) => Math.cos(i * 0.11) * 0.05);
 
   const refA = new Float32Array(initA);
   const refB = new Float32Array(initB);
-  runLoRAInnerStepReference({
-    xIn: new Float32Array(xIn),
-    yTarget: new Float32Array(yTarget),
-    loraA: refA,
-    loraB: refB,
-    inDim,
-    rank,
-    outDim,
-    lr
-  });
+  const xRef = new Float32Array(xIn);
+  const yRef = new Float32Array(yTarget);
+  for (let s = 0; s < steps; s += 1) {
+    runLoRAInnerStepReference({
+      xIn: xRef,
+      yTarget: yRef,
+      loraA: refA,
+      loraB: refB,
+      inDim,
+      rank,
+      outDim,
+      lr
+    });
+  }
 
   const server = http.createServer((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
@@ -63,7 +68,7 @@ async function main() {
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:${port}/`);
     const res = await page.evaluate(
-      async ({ wasmArr, wgslCode, xIn, yTarget, initA, initB, inDim, rank, outDim, lr }) => {
+      async ({ wasmArr, wgslCode, xIn, yTarget, initA, initB, inDim, rank, outDim, lr, steps }) => {
         // 1. Verify standalone WASM in real Chromium V8
         const { instance } = await WebAssembly.instantiate(new Uint8Array(wasmArr), {});
         const maxSlots = instance.exports.mothra_wasm_max_experts_for_peer(
@@ -140,13 +145,20 @@ async function main() {
         });
 
         const enc = device.createCommandEncoder();
-        for (const ep of ['forward_a', 'forward_b', 'backward_grad_h_and_update_a', 'update_b']) {
-          const pipe = device.createComputePipeline({ layout, compute: { module: mod, entryPoint: ep } });
-          const pass = enc.beginComputePass();
-          pass.setPipeline(pipe);
-          pass.setBindGroup(0, bg);
-          pass.dispatchWorkgroups(1);
-          pass.end();
+        const pipeA = device.createComputePipeline({ layout, compute: { module: mod, entryPoint: 'forward_a' } });
+        const pipeB = device.createComputePipeline({ layout, compute: { module: mod, entryPoint: 'forward_b' } });
+        const pipeBackA = device.createComputePipeline({ layout, compute: { module: mod, entryPoint: 'backward_grad_h_and_update_a' } });
+        const pipeUpdB = device.createComputePipeline({ layout, compute: { module: mod, entryPoint: 'update_b' } });
+        const wgRank = Math.ceil(rank / 64);
+        const wgOut = Math.ceil(outDim / 64);
+        for (let s = 0; s < steps; s += 1) {
+          for (const [pipe, wg] of [[pipeA, wgRank], [pipeB, wgOut], [pipeBackA, wgRank], [pipeUpdB, wgOut]]) {
+            const pass = enc.beginComputePass();
+            pass.setPipeline(pipe);
+            pass.setBindGroup(0, bg);
+            pass.dispatchWorkgroups(wg);
+            pass.end();
+          }
         }
 
         const readA = device.createBuffer({ size: initA.length * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
@@ -165,7 +177,7 @@ async function main() {
 
         return { hasWebGPU: true, maxSlots, gpuA, gpuB, maxBufferSize: device.limits.maxBufferSize };
       },
-      { wasmArr: wasmBytes, wgslCode: WGSL_LORA_INNER_STEP_FWD_BWD, xIn, yTarget, initA, initB, inDim, rank, outDim, lr }
+      { wasmArr: wasmBytes, wgslCode: WGSL_LORA_INNER_STEP_FWD_BWD, xIn, yTarget, initA, initB, inDim, rank, outDim, lr, steps }
     );
 
     assert.equal(res.maxSlots, 54, `expected 54 slots from browser WASM, got ${res.maxSlots}`);
