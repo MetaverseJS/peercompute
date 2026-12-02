@@ -71,3 +71,16 @@ export {
   decompressDeltaSignSGD,
   loadMothraPolicyWasm
 } from './inference/mothraTensorCorePool.js';
+export {
+  MOTHRA_PACKET_ACTIVATION,
+  MOTHRA_PACKET_DILOCO_DELTA,
+  MOTHRA_WIRE_MAGIC,
+  WGSL_LORA_INNER_STEP_FWD_BWD,
+  buildMothraResidentLaneContract,
+  createMothraThroughputScorers,
+  decodeDiLoCoDeltaPacket,
+  decodeMothraWirePacket,
+  encodeDiLoCoDeltaPacket,
+  encodeMothraWirePacket,
+  runLoRAInnerStepReference
+} from './inference/mothraPeerBridge.js';

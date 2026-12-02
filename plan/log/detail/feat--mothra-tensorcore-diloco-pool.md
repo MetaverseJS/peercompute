@@ -10,3 +10,16 @@
 - **Verification:**
   - `cd peercompute && node --test tests/unit/mothraTensorCorePool.test.js` -> **2/2 PASS** (46 ms).
 - **Next:** Wire live `NetworkManager` WebRTC pubsub/unicast activation & DiLoCo delta transport and add headless Playwright WebGPU smoke test.
+
+## 2026-12-02 10:07 EST — Production MothraPeerBridge, WGSL LoRA Inner-Step Kernel, and 36/36 PeerCompute Verification
+
+- **Actions:**
+  - Implemented `peercompute/src/peercompute/inference/mothraPeerBridge.js` (exported from `peercompute/src/peercompute/inference.js`):
+    - Binary wire packet framing (`encodeMothraWirePacket` / `decodeMothraWirePacket`, `encodeDiLoCoDeltaPacket` / `decodeDiLoCoDeltaPacket`) with FNV-1a checksum tamper detection.
+    - WebGPU WGSL LoRA inner-step forward+backward SGD kernel (`WGSL_LORA_INNER_STEP_FWD_BWD`) + bit-exact Float32 CPU reference (`runLoRAInnerStepReference`).
+    - `buildMothraResidentLaneContract` emitting `GpuResidentLaneManager`-compatible 4-stage pass-DAG contracts (`router_topk` -> `expert_gemv_dispatch` -> `weighted_accum` -> `diloco_inner_step`).
+    - `createMothraThroughputScorers` wrapping `ThroughputTopologyPolicy` with MoThRA expert co-activation affinity while preserving `scoreLink(flow <= 0) === 0`.
+  - Added `peercompute/tests/unit/mothraPeerBridge.test.js` proving 3-round multi-peer DiLoCo convergence (>50% MSE drop) over binary SignSGD packets with >3-sigma Byzantine outlier rejection (`peer_drift`) and wire tamper detection.
+  - Registered `/Users/tyr/Desktop/peercompute` in ICC (`1,726` files, `40,399` symbols, `61,275` FTS documents indexed).
+- **Verification:**
+  - `cd peercompute && node --test tests/unit/coreEntrypoint.test.js tests/unit/gpuResidentLaneManager.test.js tests/unit/computeManager.residency.test.js tests/unit/mothraTensorCorePool.test.js tests/unit/mothraPeerBridge.test.js` -> **36/36 PASS** (1.12 s), including `peercompute/core` zero-WASM boundary verification.
