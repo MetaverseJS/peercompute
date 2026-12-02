@@ -160,5 +160,7 @@ test('GpuResidentLaneManager contract, ThroughputTopologyPolicy affinity scorer,
       scorers.scoreLink({ peerId: otherPeer, flow: 10 })
   );
   assert.ok(WGSL_LORA_INNER_STEP_FWD_BWD.includes('fn forward_a'));
-  assert.ok(WGSL_LORA_INNER_STEP_FWD_BWD.includes('fn forward_b_and_update'));
+  assert.ok(WGSL_LORA_INNER_STEP_FWD_BWD.includes('fn forward_b'));
+  assert.ok(WGSL_LORA_INNER_STEP_FWD_BWD.includes('fn backward_grad_h_and_update_a'));
+  assert.ok(WGSL_LORA_INNER_STEP_FWD_BWD.includes('fn update_b'));
 });

@@ -20,9 +20,11 @@ export const MOTHRA_PACKET_ACTIVATION = 1;
 export const MOTHRA_PACKET_DILOCO_DELTA = 2;
 
 /**
- * WebGPU WGSL LoRA/Adapter inner-step forward + backward SGD kernel.
- * Computes y = W_base * x + B * (A * x), MSE loss gradient wrt (A, B), and
- * in-place SGD update on the compact adapter parameters theta_local.
+ * WebGPU WGSL LoRA/Adapter inner-step forward + backward SGD kernel (exact 3-stage).
+ * Stage 1 (`forward_a`): h = A * x
+ * Stage 2 (`forward_b_and_grad_h`): pred = B * h, err = pred - y_target, grad_h = B^T * (2/out_dim * err)
+ *   (computes grad_h using pre-update B for exact mathematical parity with runLoRAInnerStepReference)
+ * Stage 3 (`update_a_and_b`): updates both B and A in-place via SGD.
  */
 export const WGSL_LORA_INNER_STEP_FWD_BWD = /* wgsl */ `
 struct LoraParams {
@@ -39,6 +41,7 @@ struct LoraParams {
 @group(0) @binding(4) var<storage, read_write> lora_b: array<f32>; // [out_dim * rank]
 @group(0) @binding(5) var<storage, read_write> hidden_h: array<f32>; // [rank]
 @group(0) @binding(6) var<storage, read_write> err_out: array<f32>;  // [out_dim]
+@group(0) @binding(7) var<storage, read_write> grad_h: array<f32>;   // [rank]
 
 @compute @workgroup_size(64)
 fn forward_a(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -52,19 +55,40 @@ fn forward_a(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 @compute @workgroup_size(64)
-fn forward_b_and_update(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn forward_b(@builtin(global_invocation_id) gid: vec3<u32>) {
   let o = gid.x;
   if (o >= params.out_dim) { return; }
   var pred: f32 = 0.0;
   for (var r: u32 = 0u; r < params.rank; r = r + 1u) {
     pred = pred + lora_b[o * params.rank + r] * hidden_h[r];
   }
-  let diff = pred - y_target[o];
-  err_out[o] = diff;
-  let scale = (2.0 / f32(params.out_dim)) * diff;
+  err_out[o] = pred - y_target[o];
+}
+
+@compute @workgroup_size(64)
+fn backward_grad_h_and_update_a(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let r = gid.x;
+  if (r >= params.rank) { return; }
+  let inv_out = 2.0 / f32(params.out_dim);
+  var gh: f32 = 0.0;
+  for (var o: u32 = 0u; o < params.out_dim; o = o + 1u) {
+    gh = gh + (inv_out * err_out[o]) * lora_b[o * params.rank + r];
+  }
+  grad_h[r] = gh;
+  for (var i: u32 = 0u; i < params.in_dim; i = i + 1u) {
+    let idx = r * params.in_dim + i;
+    lora_a[idx] = lora_a[idx] - params.lr * gh * x_in[i];
+  }
+}
+
+@compute @workgroup_size(64)
+fn update_b(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let o = gid.x;
+  if (o >= params.out_dim) { return; }
+  let g_out = (2.0 / f32(params.out_dim)) * err_out[o];
   for (var r: u32 = 0u; r < params.rank; r = r + 1u) {
     let idx = o * params.rank + r;
-    lora_b[idx] = lora_b[idx] - params.lr * scale * hidden_h[r];
+    lora_b[idx] = lora_b[idx] - params.lr * g_out * hidden_h[r];
   }
 }
 `;

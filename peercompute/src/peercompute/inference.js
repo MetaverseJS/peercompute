@@ -84,3 +84,9 @@ export {
   encodeMothraWirePacket,
   runLoRAInnerStepReference
 } from './inference/mothraPeerBridge.js';
+export {
+  InMemoryEncryptedPeerMesh,
+  MOTHRA_DILOCO_PROTOCOL,
+  MothraPeerRuntime,
+  WebGPUMothraExecutor
+} from './inference/mothraPeerRuntime.js';
