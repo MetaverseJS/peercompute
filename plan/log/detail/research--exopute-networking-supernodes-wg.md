@@ -119,3 +119,15 @@
 - `npm run build:gallery` — **PASS** (`docs/assets/exowebtui.js` 949 KB, `docs/assets/exopute-desktop.js` 2.1 MB lazy-loaded, `docs/assets/exopute_wireguard.wasm` 42 KB).
 - `CHROME_BIN=/usr/bin/google-chrome node --test demos/tests/gallery-browser.mjs demos/tests/gallery-overlays-browser.mjs` — **PASS (12/12 existing gallery Chrome tests)**.
 - `CHROME_BIN=/usr/bin/google-chrome node --test demos/tests/exopute-desktop-browser.mjs` — **PASS (1/1 live 2-browser Chrome E2E: vault/VFS reload, Rust WASM WG GUID invite + E2EE chat, friends & CubeChat-style co-hosting, 0 page errors)**.
+
+## 2026-11-26 10:30:40 AKST — Checked Live Deployment / Preview Status
+
+- **Prompt time/date:** `2026-11-26 10:30:40 AKST` (`2026-11-26T10:30:40-09:00`)
+- **Prompt:** *"is this up and running somewhere?"*
+- **Actions:** Verified no eXoPute preview server or `exopute-supernode` daemon is currently running (`ss -tlnp`), confirmed commits remain local on `research/exopute-networking-supernodes-wg` (not merged/pushed to GitHub Pages `main`), and verified built `docs/{index.html,assets/exopute-desktop.js,assets/exopute_wireguard.wasm}` are ready on disk on `fastbox.tail5c077c.ts.net` (`100.68.165.52`). No source code modified.
+
+## 2026-11-26 19:05:36 AKST — Answered Status of Client Capabilities Subsystem
+
+- **Prompt time/date:** `2026-11-26 19:05:36 AKST` (`2026-11-26T19:05:36-09:00`)
+- **Prompt:** *"did we ever land client capabilities feature which measured the compute power memory ram. GPU vra. and worker count optimal for any particular client?"*
+- **Actions:** Verified commit `a3966d78` on `main` (`peercompute/src/peercompute/capabilities/*`, exported from `peercompute/core` and wired into `ComputeManager`, `NodeKernel`, NetViz, PlanetGen, Schrodinger, Universes, WebGpuPhys, and VibeSlopDB) and documented exact measured vs browser-capped fields (CPU/WASM/GPU microbenchmarks, coarse capped `deviceMemory`, WebGPU `maxBufferSize` + honest planning budgets since browsers cannot report physical VRAM, and `recommendedWorkers`). No source code modified.
