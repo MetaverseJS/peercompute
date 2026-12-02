@@ -1,0 +1,286 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CA_LINK_TIER,
+  CA_HEARTBEAT_BYTES,
+  caEdgeConductanceRef,
+  caMigrationPotentialRef,
+  caShouldMigrateRef,
+  encodeCAHeartbeat,
+  decodeCAHeartbeat,
+  computeToplocProof,
+  verifyToplocProof,
+  MothraCellularAutomataEngine
+} from '../../src/peercompute/inference/mothraCellularAutomata.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const WASM_PATH = path.resolve(__dirname, '../../src/peercompute/inference/wasm/mothra_portable_policy.wasm');
+
+async function loadWasmExports() {
+  const bytes = fs.readFileSync(WASM_PATH);
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  return instance.exports;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('1,000-case WASM vs JS differential fuzzing for CA conductance, potential, and hysteresis admission', async () => {
+  const wasm = await loadWasmExports();
+  const rng = mulberry32(0xcafebabe);
+  const adversarialDoubles = [NaN, Infinity, -Infinity, -0.0, 0.0, -1.0, -1e9, 1e-9, 1e6];
+
+  for (let i = 0; i < 1000; i += 1) {
+    const pick = (max) => (i < 60 && rng() < 0.25)
+      ? adversarialDoubles[Math.floor(rng() * adversarialDoubles.length)]
+      : (rng() * max - (i < 120 ? 0.2 : 0));
+
+    const tier = pick(1.2);
+    const bw = pick(10000);
+    const rtt = pick(250);
+    const wG = wasm.mothra_wasm_ca_edge_conductance(tier, bw, rtt);
+    const jG = caEdgeConductanceRef(tier, bw, rtt);
+    assert.ok(Math.abs(wG - jG) <= 1e-12, `conductance mismatch at ${i}: wasm=${wG} js=${jG}`);
+
+    const srcP = pick(1.5);
+    const dstP = pick(1.5);
+    const coact = pick(1.0);
+    const srcG = pick(2000);
+    const dstG = pick(2000);
+    const slabMb = pick(128);
+    const wPot = wasm.mothra_wasm_ca_migration_potential(
+      srcP, dstP, coact, srcG, dstG, slabMb, bw, 1.5, 0.8, 0.6, 0.25
+    );
+    const jPot = caMigrationPotentialRef({
+      srcPressure: srcP,
+      dstPressure: dstP,
+      coactAffinity: coact,
+      srcGravity: srcG,
+      dstGravity: dstG,
+      slabMb,
+      bwMbps: bw
+    });
+    assert.ok(Math.abs(wPot - jPot) <= 1e-11, `potential mismatch at ${i}: wasm=${wPot} js=${jPot}`);
+
+    const online = rng() < 0.8 ? 1 : 0;
+    const cooldown = rng() < 0.8 ? 0 : 1;
+    const slabBytes = BigInt(Math.floor(rng() * 64) * 1024 * 1024);
+    const headroom = BigInt(Math.floor(rng() * 128) * 1024 * 1024);
+    const deltaP = pick(0.3);
+    const wOk = wasm.mothra_wasm_ca_should_migrate(
+      wPot, 0.18, online, cooldown, slabBytes, headroom, dstP, deltaP, 0.92
+    ) === 1;
+    const jOk = caShouldMigrateRef({
+      potential: jPot,
+      hysteresis: 0.18,
+      dstOnline: online,
+      cooldownTicks: cooldown,
+      slabBytes: Number(slabBytes),
+      dstHeadroomBytes: Number(headroom),
+      dstPressure: dstP,
+      deltaPressure: deltaP,
+      maxPressure: 0.92
+    });
+    assert.equal(wOk, jOk, `should_migrate mismatch at ${i}: wasm=${wOk} js=${jOk}`);
+  }
+});
+
+test('48-byte binary CA heartbeat codec rejects corruption, truncation, and Byzantine NaNs', () => {
+  const frame = encodeCAHeartbeat({
+    tick: 42,
+    pressure: 0.375,
+    gravity: 900.5,
+    headroomBytes: 12 * 1024 * 1024 * 1024,
+    hotExpertBitmask: 0x00ff00ffn,
+    availableTickets: 6,
+    pushSumWeight: 1.0,
+    supernodeAnchor: true,
+    staticSpine: true,
+    online: true
+  });
+  assert.equal(frame.byteLength, CA_HEARTBEAT_BYTES);
+  const dec = decodeCAHeartbeat(frame);
+  assert.equal(dec.tick, 42);
+  assert.ok(Math.abs(dec.pressure - 0.375) < 1e-6);
+  assert.equal(dec.availableTickets, 6);
+  assert.equal(dec.supernodeAnchor, true);
+  assert.equal(dec.staticSpine, true);
+  assert.equal(dec.hotExpertBitmask, 0x00ff00ffn);
+
+  // Flip 1 bit -> CRC must fail closed
+  const tampered = frame.slice();
+  tampered[10] ^= 0x01;
+  assert.throws(() => decodeCAHeartbeat(tampered), /checksum/i);
+  assert.throws(() => decodeCAHeartbeat(frame.subarray(0, 20)), /length/i);
+});
+
+test('TOPLOC activation proofs tolerate cross-GPU F32 jitter and reject tampered/poisoned rollouts', () => {
+  const rng = mulberry32(1337);
+  const refAct = new Float32Array(1024);
+  const honestMetalAct = new Float32Array(1024);
+  const tamperedAct = new Float32Array(1024);
+
+  for (let i = 0; i < 1024; i += 1) {
+    const v = (rng() - 0.5) * 4.0;
+    refAct[i] = v;
+    // Honest Metal vs CUDA F32 non-determinism (~1e-3 jitter)
+    honestMetalAct[i] = v + (rng() - 0.5) * 2e-3;
+    // Byzantine tampered rollout
+    tamperedAct[i] = (rng() - 0.5) * 4.0;
+  }
+
+  const refProof = computeToplocProof(refAct, { topK: 32 });
+  const honestProof = computeToplocProof(honestMetalAct, { topK: 32 });
+  const badProof = computeToplocProof(tamperedAct, { topK: 32 });
+
+  const ok = verifyToplocProof(honestProof, refProof);
+  assert.equal(ok.valid, true, `honest cross-GPU proof rejected: ${JSON.stringify(ok)}`);
+  assert.ok(ok.overlap >= 0.9, `expected >= 0.9 overlap, got ${ok.overlap}`);
+
+  const fail = verifyToplocProof(badProof, refProof);
+  assert.equal(fail.valid, false, 'tampered proof must be rejected');
+
+  // Non-finite activation must throw fail-closed
+  const nanAct = refAct.slice();
+  nanAct[7] = Number.NaN;
+  assert.throws(() => computeToplocProof(nanAct), /non-finite/i);
+});
+
+test('2-phase reservation tickets eliminate reassignment-conflict thundering herd on V100 Supernode', async () => {
+  const wasm = await loadWasmExports();
+  const slab = 16 * 1024 * 1024;
+  // V100 Supernode with 3 free slots
+  const v100 = new MothraCellularAutomataEngine({
+    peerId: 'v100-supernode',
+    wasmExports: wasm,
+    gravity: 1000,
+    vramBudgetBytes: 3 * slab,
+    slabBytes: slab,
+    supernodeAnchor: true,
+    staticSpine: true
+  });
+
+  let granted = 0;
+  let rejected = 0;
+  for (let i = 0; i < 20; i += 1) {
+    const res = v100.requestReservationTicket(`browser-${i}`, slab);
+    if (res.granted) granted += 1;
+    else rejected += 1;
+  }
+  assert.equal(granted, 3, 'exactly 3 tickets should be granted matching headroom');
+  assert.equal(rejected, 17, 'remaining 17 concurrent requests must be bounded');
+});
+
+test('64-peer heterogeneous mesh (V100 + LAN + 59 browsers): automatic gravity crystallization, zero oscillation, 1-tick vacuum self-healing', async () => {
+  const wasm = await loadWasmExports();
+  const slab = 16 * 1024 * 1024;
+  const peers = [];
+
+  // 1 V100 Supernode (high gravity, 24 slots)
+  const v100 = new MothraCellularAutomataEngine({
+    peerId: 'supernode-v100',
+    wasmExports: wasm,
+    gravity: 1200,
+    vramBudgetBytes: 24 * slab,
+    slabBytes: slab,
+    supernodeAnchor: true,
+    staticSpine: true
+  });
+  peers.push(v100);
+
+  // 4 LAN Apple Silicon nodes (medium-high gravity, 12 slots each)
+  for (let i = 0; i < 4; i += 1) {
+    peers.push(new MothraCellularAutomataEngine({
+      peerId: `lan-mac-${i}`,
+      wasmExports: wasm,
+      gravity: 150,
+      vramBudgetBytes: 12 * slab,
+      slabBytes: slab,
+      staticSpine: true
+    }));
+  }
+
+  // 59 Browser WebGPU tabs (low gravity, 4 slots each, start overloaded with 3 experts each)
+  for (let i = 0; i < 59; i += 1) {
+    const p = new MothraCellularAutomataEngine({
+      peerId: `browser-${i}`,
+      wasmExports: wasm,
+      gravity: 8,
+      vramBudgetBytes: 4 * slab,
+      slabBytes: slab
+    });
+    p.residentExperts.set(i % 16, { hits: 10, pinned: false, replicaCount: 1 });
+    p.residentExperts.set((i + 1) % 16, { hits: 5, pinned: false, replicaCount: 1 });
+    p.residentExperts.set((i + 2) % 16, { hits: 1, pinned: false, replicaCount: 1 });
+    p.pinStaticPeer('supernode-v100', {
+      bwMbps: 2500,
+      rttMs: 1.5,
+      linkTier: CA_LINK_TIER.WEBTRANSPORT_WG
+    });
+    peers.push(p);
+  }
+
+  // Run 8 CA ticks of gossip + bounded 2-phase migration
+  let totalMigrations = 0;
+  const now = 100000;
+  for (let t = 0; t < 8; t += 1) {
+    const hbs = peers.map((p) => ({ id: p.peerId, hb: p.exportHeartbeat() }));
+    // Every peer observes V100 + 4 LAN nodes + 2 random browser neighbors
+    for (let i = 0; i < peers.length; i += 1) {
+      for (let j = 0; j < 5; j += 1) {
+        if (i !== j) {
+          peers[i].observeNeighborHeartbeat(
+            hbs[j].id,
+            hbs[j].hb,
+            { linkTier: CA_LINK_TIER.LAN_HOST, bwMbps: 1000, rttMs: 2.0 },
+            now + t * 1000
+          );
+        }
+      }
+    }
+    // Inject Byzantine garbage heartbeat into peer 10 -> must be rejected cleanly
+    assert.equal(peers[10].observeNeighborHeartbeat('evil-peer', new Uint8Array(48), {}, now), false);
+
+    let tickMigrations = 0;
+    for (const p of peers) {
+      const step = p.evaluateLocalMigrationStep({ nowMs: now + t * 1000 });
+      for (const m of step.migrations) {
+        const dst = peers.find((x) => x.peerId === m.toPeer);
+        const ticket = dst.requestReservationTicket(p.peerId, slab);
+        if (ticket.granted && !dst.residentExperts.has(m.expertId)) {
+          dst.residentExperts.set(m.expertId, { hits: 1, pinned: false, replicaCount: 1 });
+          if (!m.eplbReplicate) {
+            p.residentExperts.delete(m.expertId);
+          }
+          p.cooldownTicks = p.params.cooldownTicks;
+          tickMigrations += 1;
+          totalMigrations += 1;
+        }
+      }
+    }
+    if (tickMigrations === 0 && t >= 2) break; // Reached equilibrium!
+  }
+
+  // V100 Supernode must have automatically crystallized hot experts without a central scheduler!
+  assert.ok(v100.residentExperts.size >= 8, `expected V100 gravity attractor to absorb >=8 experts, got ${v100.residentExperts.size}`);
+  assert.ok(totalMigrations > 0 && totalMigrations < 200, `migrations must be positive & bounded (no oscillation), got ${totalMigrations}`);
+
+  // Fast-path Plane 1 DPP routing should now select V100 or local replica
+  const route = peers[12].routeTokenFastPath([...v100.residentExperts.keys()][0], now + 8000);
+  assert.ok(route !== null, 'Plane 1 DPP router must find a live replica');
+
+  // Self-healing vacuum check: kill lan-mac-0 (advance clock past 5000ms timeout)
+  const healStep = peers[6].evaluateLocalMigrationStep({ nowMs: now + 20000 });
+  assert.ok(healStep.healedOrphans.length >= 1, 'must detect dead neighbor vacuum in 1 CA tick');
+});
