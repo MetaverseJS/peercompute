@@ -52,3 +52,18 @@ export {
   WORLD_KNOWLEDGE_LIMITS
 } from './agents/WorldKnowledgeContracts.js';
 export * from './modelEvidence/index.js';
+export {
+  DILOCO_ROUND_RECEIPT_SCHEMA,
+  FORBIDDEN_MODEL_FAMILIES,
+  MOTHRA_TENSORCORE_POOL_SCHEMA,
+  MothraTensorCorePool,
+  TC_DILOCO_COMPRESS,
+  TC_DILOCO_MAX_TOLERANT_RANKS,
+  TC_DILOCO_OUTER_OPTIMIZER,
+  TC_DILOCO_QUORUM_FLOOR_DEFAULT,
+  WGSL_DILOCO_OUTER_NESTEROV,
+  WGSL_INT4_EXPERT_GEMV,
+  compressDeltaSignSGD,
+  decompressDeltaSignSGD,
+  loadMothraPolicyWasm
+} from './inference/mothraTensorCorePool.js';
