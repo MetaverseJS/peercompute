@@ -131,3 +131,9 @@
 - **Prompt time/date:** `2026-11-26 19:05:36 AKST` (`2026-11-26T19:05:36-09:00`)
 - **Prompt:** *"did we ever land client capabilities feature which measured the compute power memory ram. GPU vra. and worker count optimal for any particular client?"*
 - **Actions:** Verified commit `a3966d78` on `main` (`peercompute/src/peercompute/capabilities/*`, exported from `peercompute/core` and wired into `ComputeManager`, `NodeKernel`, NetViz, PlanetGen, Schrodinger, Universes, WebGpuPhys, and VibeSlopDB) and documented exact measured vs browser-capped fields (CPU/WASM/GPU microbenchmarks, coarse capped `deviceMemory`, WebGPU `maxBufferSize` + honest planning budgets since browsers cannot report physical VRAM, and `recommendedWorkers`). No source code modified.
+
+## 2026-12-02 11:51:10 AKST — Pushed `research/exopute-networking-supernodes-wg` to `origin`
+
+- **Prompt time/date:** `2026-12-02 11:51:10 AKST` (`2026-12-02T11:51:10-09:00`)
+- **Prompt:** *"can you oush this branch to origin?"*
+- **Actions:** Verified branch state and pushed `research/exopute-networking-supernodes-wg` to `origin` with upstream tracking (`git push -u origin research/exopute-networking-supernodes-wg`).
