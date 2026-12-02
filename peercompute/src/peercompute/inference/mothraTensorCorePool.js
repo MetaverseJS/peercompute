@@ -4,10 +4,19 @@
  * Unifies distributed oversized MoE inference (MoThRA WASM policy core + WebGPU WGSL shaders)
  * and dropout-tolerant DiLoCo outer-step training (TensorCore `tc_diloco_config` parity)
  * over a single shared WebGPU/libp2p/WebRTC browser peer pool.
+ *
+ * Incorporates Tsotchke-chan's burst-rank invariants (consult presence-2026-12-02-145718-2ddc):
+ * - Browser peers are read-only contributors, NEVER checkpoint authorities (Xavier/coordinator owns promotion)
+ * - Quorum >= 3 verified browser peers (or >= 1 trusted GPU anchor) + >3-sigma median drift outlier rejection (`peer_drift`)
+ * - Strict provenance tagging (`peerId`, `sessionHash`, `expertShardId`)
+ * - Capability-based `RoutingHint` -> `PeerAssignment | null` contract with TTL & fail-closed local fallback
+ * - Fail-closed browser hostility gates: `GPUDeviceLost`, WASM linear-memory cap, tab `visibilityState`, and heartbeat TTL
  */
 
 export const MOTHRA_TENSORCORE_POOL_SCHEMA = 'peercompute.mothra_tensorcore_pool.v1';
 export const DILOCO_ROUND_RECEIPT_SCHEMA = 'peercompute.tensorcore_diloco_round.v1';
+export const ROUTING_HINT_SCHEMA = 'peercompute.mothra_routing_hint.v1';
+export const PEER_ASSIGNMENT_SCHEMA = 'peercompute.mothra_peer_assignment.v1';
 
 export const TC_DILOCO_COMPRESS = Object.freeze({
   NONE: 0,
@@ -24,8 +33,10 @@ export const TC_DILOCO_OUTER_OPTIMIZER = Object.freeze({
   ADAM: 2
 });
 
-export const TC_DILOCO_QUORUM_FLOOR_DEFAULT = 2;
+export const TC_DILOCO_BROWSER_QUORUM_FLOOR = 3;
 export const TC_DILOCO_MAX_TOLERANT_RANKS = 64;
+export const DEFAULT_HEARTBEAT_TIMEOUT_MS = 5000;
+export const DEFAULT_ASSIGNMENT_TTL_MS = 10000;
 
 export const FORBIDDEN_MODEL_FAMILIES = Object.freeze(
   new Set(['qwen', 'qwen3', 'qwen-lab', 'qllm-lab-9b', 'qllm-sciencelab-27b'])
@@ -96,9 +107,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
-/**
- * Load the bundled 1.5 KiB freestanding MoThRA WASM policy core in browser or Node.js.
- */
 export async function loadMothraPolicyWasm(source) {
   let bytes;
   if (source instanceof Uint8Array) {
@@ -136,10 +144,6 @@ export async function loadMothraPolicyWasm(source) {
   });
 }
 
-/**
- * Compress a parameter delta Float32Array using TensorCore SignSGD (1-bit + mean-|x| scale)
- * with error feedback buffer (32x wire reduction over WebRTC data channels).
- */
 export function compressDeltaSignSGD(delta, errorFeedback = null) {
   const n = delta.length;
   const adjusted = new Float32Array(n);
@@ -173,9 +177,24 @@ export function decompressDeltaSignSGD({ length, scale, packed }) {
   return out;
 }
 
+function l2Norm(vec) {
+  let s = 0;
+  for (let i = 0; i < vec.length; i += 1) {
+    s += vec[i] * vec[i];
+  }
+  return Math.sqrt(s);
+}
+
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /**
  * Single Resource Pool unifying MoThRA distributed MoE inference + TensorCore DiLoCo training
- * across N browser WebGPU peers.
+ * across N browser WebGPU peers with Tsotchke-chan's fail-closed burst-rank invariants.
  */
 export class MothraTensorCorePool {
   constructor(
@@ -183,12 +202,14 @@ export class MothraTensorCorePool {
     {
       modelId,
       modelFamily,
+      sessionHash = 'session-default',
       numLayers,
       expertsPerLayer,
       expertBytes,
       inferenceMemoryShare = 0.65,
       trainingMemoryShare = 0.25,
       replicationFactor = 2,
+      heartbeatTimeoutMs = DEFAULT_HEARTBEAT_TIMEOUT_MS,
       dilocoConfig = {}
     }
   ) {
@@ -202,12 +223,14 @@ export class MothraTensorCorePool {
     this.wasm = wasm;
     this.modelId = modelId;
     this.modelFamily = fam;
+    this.sessionHash = String(sessionHash);
     this.numLayers = numLayers;
     this.expertsPerLayer = expertsPerLayer;
     this.expertBytes = expertBytes;
     this.inferenceMemoryShare = inferenceMemoryShare;
     this.trainingMemoryShare = trainingMemoryShare;
     this.replicationFactor = replicationFactor;
+    this.heartbeatTimeoutMs = heartbeatTimeoutMs;
 
     this.diloco = {
       innerSteps: dilocoConfig.innerSteps ?? 100,
@@ -216,61 +239,137 @@ export class MothraTensorCorePool {
       outerOptimizer: dilocoConfig.outerOptimizer ?? TC_DILOCO_OUTER_OPTIMIZER.NESTEROV,
       compress: dilocoConfig.compress ?? TC_DILOCO_COMPRESS.SIGNSGD,
       tolerateDropouts: dilocoConfig.tolerateDropouts ?? true,
-      quorumFloor: dilocoConfig.quorumFloor ?? TC_DILOCO_QUORUM_FLOOR_DEFAULT
+      quorumFloor: dilocoConfig.quorumFloor ?? TC_DILOCO_BROWSER_QUORUM_FLOOR,
+      driftSigmaLimit: dilocoConfig.driftSigmaLimit ?? 3.0
     };
 
-    this.peers = new Map(); // peerId -> { vramBudgetBytes, maxBufferBytes, online, rttMs, queueDepth }
-    this.expertAssignments = new Map(); // "layer:expert" -> string[] peerIds
+    this.peers = new Map();
+    this.expertAssignments = new Map();
     this.dilocoEpoch = 0;
     this.velocity = null;
+    this.events = [];
   }
 
+  _logEvent(kind, detail) {
+    this.events.push({ kind, ...detail });
+  }
+
+  /**
+   * Register a browser or trusted-anchor peer.
+   * Note: `declaredGpuBudgetBytes` is a declared scheduling cap (never claimed as measured physical VRAM
+   * for browsers per PeerCompute plan.md). Browser peers ALWAYS have `checkpointAuthority: false`.
+   */
   registerPeer({
     peerId,
+    declaredGpuBudgetBytes,
     vramBudgetBytes,
     maxBufferBytes,
+    wasmMemoryBytes = 2 * 1024 * 1024 * 1024,
+    capabilities = ['webgpu', 'wasm'],
+    trustedGpuAnchor = false,
     online = true,
+    visibilityState = 'visible',
+    deviceLost = false,
     rttMs = 20,
-    queueDepth = 0
+    queueDepth = 0,
+    lastHeartbeatMs = Date.now()
   }) {
     if (this.peers.size >= TC_DILOCO_MAX_TOLERANT_RANKS && !this.peers.has(peerId)) {
       throw new Error(`Peer pool exceeds TC_DILOCO_MAX_TOLERANT_RANKS (${TC_DILOCO_MAX_TOLERANT_RANKS})`);
     }
+    const budget = declaredGpuBudgetBytes ?? vramBudgetBytes;
     this.peers.set(peerId, {
       peerId,
-      vramBudgetBytes,
+      declaredGpuBudgetBytes: budget,
       maxBufferBytes,
+      wasmMemoryBytes,
+      capabilities: new Set(capabilities),
+      trustedGpuAnchor: Boolean(trustedGpuAnchor),
+      checkpointAuthority: false, // Browser burst ranks NEVER hold checkpoint authority
       online: Boolean(online),
+      visibilityState,
+      deviceLost: Boolean(deviceLost),
       rttMs,
-      queueDepth
+      queueDepth,
+      lastHeartbeatMs
     });
   }
 
-  setPeerStatus(peerId, { online, rttMs, queueDepth }) {
+  isPeerEligible(peer, nowMs = Date.now()) {
+    if (!peer || !peer.online || peer.deviceLost) return false;
+    if (peer.visibilityState !== 'visible') return false;
+    if (nowMs - peer.lastHeartbeatMs > this.heartbeatTimeoutMs) return false;
+    return true;
+  }
+
+  /**
+   * Gate 1 (WebGPU Context Loss): immediately drop peer from quorum & log loss.
+   */
+  reportDeviceLost(peerId, reason = 'GPUDeviceLost') {
+    const p = this.peers.get(peerId);
+    if (!p) return;
+    p.deviceLost = true;
+    p.online = false;
+    this._logEvent('gpu_device_lost', { peerId, reason });
+  }
+
+  /**
+   * Gate 2 (Tab Backgrounding): mark peer inactive when visibilityState !== 'visible'.
+   */
+  reportVisibilityChange(peerId, visibilityState) {
+    const p = this.peers.get(peerId);
+    if (!p) return;
+    p.visibilityState = visibilityState;
+    if (visibilityState !== 'visible') {
+      this._logEvent('peer_backgrounded', { peerId, visibilityState });
+    }
+  }
+
+  /**
+   * Gate 3 (Heartbeat Timeout): evict stale peers whose heartbeat exceeded `heartbeatTimeoutMs`.
+   */
+  sweepStalePeers(nowMs = Date.now()) {
+    const evicted = [];
+    for (const p of this.peers.values()) {
+      if (p.online && nowMs - p.lastHeartbeatMs > this.heartbeatTimeoutMs) {
+        p.online = false;
+        evicted.push(p.peerId);
+        this._logEvent('peer_heartbeat_timeout', { peerId: p.peerId });
+      }
+    }
+    return evicted;
+  }
+
+  setPeerStatus(peerId, { online, rttMs, queueDepth, lastHeartbeatMs }) {
     const p = this.peers.get(peerId);
     if (!p) return;
     if (online !== undefined) p.online = Boolean(online);
     if (rttMs !== undefined) p.rttMs = rttMs;
     if (queueDepth !== undefined) p.queueDepth = queueDepth;
+    if (lastHeartbeatMs !== undefined) p.lastHeartbeatMs = lastHeartbeatMs;
   }
 
-  /**
-   * Partition the unified WebGPU resource pool:
-   * - `inferenceMemoryShare` of each peer's VRAM hosts pinned MoE expert shards (WASM-verified)
-   * - `trainingMemoryShare` of each peer's VRAM hosts DiLoCo inner-step parameter & optimizer state
-   */
-  planUnifiedPool() {
+  planUnifiedPool(nowMs = Date.now()) {
     const infBps = Math.floor(this.inferenceMemoryShare * 10000);
     const peerCaps = [];
     for (const peer of this.peers.values()) {
-      if (!peer.online) continue;
+      if (!this.isPeerEligible(peer, nowMs)) continue;
+      // Gate 4 (WASM linear memory exhaustion): refuse shard if peer WASM memory < expertBytes
+      if (peer.wasmMemoryBytes < this.expertBytes) {
+        this._logEvent('peer_memory_insufficient', {
+          peerId: peer.peerId,
+          wasmMemoryBytes: peer.wasmMemoryBytes,
+          expertBytes: this.expertBytes
+        });
+        continue;
+      }
       const maxInfExperts = this.wasm.maxExpertsForPeerRaw(
-        BigInt(Math.trunc(peer.vramBudgetBytes)),
+        BigInt(Math.trunc(peer.declaredGpuBudgetBytes)),
         BigInt(Math.trunc(peer.maxBufferBytes)),
         BigInt(Math.trunc(this.expertBytes)),
         infBps
       );
-      const trainingBudgetBytes = Math.floor(peer.vramBudgetBytes * this.trainingMemoryShare);
+      const trainingBudgetBytes = Math.floor(peer.declaredGpuBudgetBytes * this.trainingMemoryShare);
       peerCaps.push({ peer, maxInfExperts, trainingBudgetBytes, assigned: [] });
     }
 
@@ -314,6 +413,7 @@ export class MothraTensorCorePool {
       feasible: true,
       model_id: this.modelId,
       model_family: this.modelFamily,
+      session_hash: this.sessionHash,
       online_peers: peerCaps.length,
       total_expert_instances: this.numLayers * this.expertsPerLayer,
       replication_factor: this.replicationFactor,
@@ -323,53 +423,123 @@ export class MothraTensorCorePool {
   }
 
   /**
-   * Route an inference activation to the lowest-cost online replica via WASM.
+   * Tsotchke-chan's capability-based RoutingHint -> PeerAssignment | null contract
+   * between MoThRA and PeerCompute's ThroughputTopologyPolicy.
    */
-  routeInferenceExpert(layer, expert) {
-    const key = `${layer}:${expert}`;
-    const replicas = this.expertAssignments.get(key) ?? [];
+  assignPeerForHint(
+    {
+      expertShardId,
+      priority = 'normal',
+      expectedLatencyMs = 100,
+      requiredCapabilities = ['webgpu', 'wasm']
+    },
+    nowMs = Date.now()
+  ) {
+    const replicas = this.expertAssignments.get(expertShardId) ?? [];
     let best = null;
     for (const peerId of replicas) {
       const p = this.peers.get(peerId);
-      if (!p || !p.online) continue;
+      if (!this.isPeerEligible(p, nowMs)) continue;
+      if (p.rttMs > expectedLatencyMs) continue;
+      if (!requiredCapabilities.every((cap) => p.capabilities.has(cap))) continue;
       if (!best) {
         best = p;
         continue;
       }
       const choice = this.wasm.selectBestPeerRaw(
-        best.online ? 1 : 0,
+        1,
         best.rttMs,
         best.queueDepth,
-        p.online ? 1 : 0,
+        1,
         p.rttMs,
         p.queueDepth
       );
       if (choice === 2) best = p;
     }
+    if (!best) return null;
+    return {
+      schema: PEER_ASSIGNMENT_SCHEMA,
+      peerId: best.peerId,
+      expertShardId,
+      priority,
+      assignedAt: nowMs,
+      expiresAt: nowMs + DEFAULT_ASSIGNMENT_TTL_MS
+    };
+  }
+
+  routeInferenceExpert(layer, expert, nowMs = Date.now()) {
+    const key = `${layer}:${expert}`;
+    const assignment = this.assignPeerForHint(
+      { expertShardId: key, expectedLatencyMs: 5000, requiredCapabilities: ['webgpu'] },
+      nowMs
+    );
     return {
       expert_key: key,
-      selected_peer_id: best ? best.peerId : null,
-      available: best !== null
+      selected_peer_id: assignment ? assignment.peerId : null,
+      available: assignment !== null,
+      expires_at: assignment ? assignment.expiresAt : null
     };
   }
 
   /**
-   * Execute a dropout-tolerant TensorCore DiLoCo outer step across surviving peers.
-   * Each contribution is `{ peerId, innerStepsCompleted, delta | compressedDelta }`.
+   * Execute a dropout-tolerant, provenance-verified, 3-sigma drift-filtered TensorCore
+   * DiLoCo outer step into the coordinator's staging buffer (never directly mutating
+   * Xavier's canonical checkpoint).
    */
-  commitDiLoCoOuterStep(thetaGlobal, contributions) {
-    const surviving = contributions.filter((c) => {
-      const peer = this.peers.get(c.peerId);
-      return peer && peer.online && (c.innerStepsCompleted ?? 0) > 0;
-    });
+  commitDiLoCoOuterStep(thetaGlobal, contributions, nowMs = Date.now()) {
+    const accepted = [];
+    const droppedReasons = [];
 
-    if (surviving.length < this.diloco.quorumFloor) {
+    for (const c of contributions) {
+      const peer = this.peers.get(c.peerId);
+      if (!this.isPeerEligible(peer, nowMs)) {
+        droppedReasons.push({ peerId: c.peerId, reason: 'peer_ineligible_or_offline' });
+        continue;
+      }
+      if (c.sessionHash !== undefined && c.sessionHash !== this.sessionHash) {
+        droppedReasons.push({ peerId: c.peerId, reason: 'session_hash_mismatch' });
+        this._logEvent('session_hash_mismatch', { peerId: c.peerId, got: c.sessionHash });
+        continue;
+      }
+      if ((c.innerStepsCompleted ?? 0) <= 0) {
+        droppedReasons.push({ peerId: c.peerId, reason: 'zero_inner_steps' });
+        continue;
+      }
+      const vec = c.compressedDelta
+        ? decompressDeltaSignSGD(c.compressedDelta)
+        : c.delta;
+      accepted.push({ ...c, peer, vec, norm: l2Norm(vec) });
+    }
+
+    // 3-sigma robust outlier rejection against median norm (`peer_drift`)
+    let filtered = accepted;
+    if (accepted.length >= 3) {
+      const norms = accepted.map((a) => a.norm);
+      const med = median(norms);
+      const mad = median(norms.map((x) => Math.abs(x - med)));
+      // Consistent estimator for std from MAD (1.4826 * MAD), with small floor to avoid div-by-0
+      const sigma = Math.max(1.4826 * mad, 1e-6 * Math.max(med, 1.0));
+      filtered = [];
+      for (const item of accepted) {
+        if (Math.abs(item.norm - med) > this.diloco.driftSigmaLimit * sigma) {
+          droppedReasons.push({ peerId: item.peerId, reason: 'peer_drift', norm: item.norm, median: med });
+          this._logEvent('peer_drift', { peerId: item.peerId, norm: item.norm, median: med });
+        } else {
+          filtered.push(item);
+        }
+      }
+    }
+
+    const hasTrustedAnchor = filtered.some((f) => f.peer.trustedGpuAnchor);
+    if (!hasTrustedAnchor && filtered.length < this.diloco.quorumFloor) {
       return {
         schema: DILOCO_ROUND_RECEIPT_SCHEMA,
         committed: false,
+        checkpoint_authority_promoted: false,
         epoch: this.dilocoEpoch,
-        surviving_ranks: surviving.length,
+        surviving_ranks: filtered.length,
         quorum_floor: this.diloco.quorumFloor,
+        dropped: droppedReasons,
         reason: 'quorum_floor_not_met'
       };
     }
@@ -379,16 +549,12 @@ export class MothraTensorCorePool {
       this.velocity = new Float32Array(n);
     }
 
-    // Inner-step weighted average of surviving parameter deltas (matching tc_diloco_config)
-    const totalWeight = surviving.reduce((s, c) => s + c.innerStepsCompleted, 0);
+    const totalWeight = filtered.reduce((s, c) => s + c.innerStepsCompleted, 0);
     const avgDelta = new Float32Array(n);
-    for (const c of surviving) {
+    for (const c of filtered) {
       const w = c.innerStepsCompleted / totalWeight;
-      const vec = c.compressedDelta
-        ? decompressDeltaSignSGD(c.compressedDelta)
-        : c.delta;
       for (let i = 0; i < n; i += 1) {
-        avgDelta[i] += w * vec[i];
+        avgDelta[i] += w * c.vec[i];
       }
     }
 
@@ -408,11 +574,14 @@ export class MothraTensorCorePool {
     return {
       schema: DILOCO_ROUND_RECEIPT_SCHEMA,
       committed: true,
+      checkpoint_authority_promoted: false, // Coordinator must separately certify & promote to Xavier
       epoch: this.dilocoEpoch,
-      surviving_ranks: surviving.length,
+      session_hash: this.sessionHash,
+      surviving_ranks: filtered.length,
       quorum_floor: this.diloco.quorumFloor,
       total_inner_steps: totalWeight,
-      compress: this.diloco.compress
+      compress: this.diloco.compress,
+      dropped: droppedReasons
     };
   }
 
