@@ -42,6 +42,13 @@ export const FORBIDDEN_MODEL_FAMILIES = Object.freeze(
   new Set(['qwen', 'qwen3', 'qwen-lab', 'qllm-lab-9b', 'qllm-sciencelab-27b'])
 );
 
+/**
+ * World-class coalesced WebGPU WGSL quantized INT4-g32 affine expert GEMV compute shader.
+ * Uses 1 workgroup (64 threads) per output row (`dispatchWorkgroups(out_dim)`):
+ * - Adjacent threads `tid` and `tid+1` read contiguous `w_q4[row_w_base + p]` (100% coalesced!)
+ * - Hardware `fma()` + `vec4<f32>` dot products with zero inner-loop branches
+ * - Tree reduction in workgroup SRAM (`var<workgroup> partials: array<f32, 64>`)
+ */
 export const WGSL_INT4_EXPERT_GEMV = /* wgsl */ `
 struct GemvParams {
   out_dim: u32,
@@ -57,27 +64,62 @@ struct GemvParams {
 @group(0) @binding(4) var<storage, read> biases: array<f32>;
 @group(0) @binding(5) var<storage, read_write> y_out: array<f32>;
 
+var<workgroup> partials: array<f32, 64>;
+
 @compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let row = gid.x;
+fn main(
+  @builtin(workgroup_id) wid: vec3<u32>,
+  @builtin(local_invocation_id) lid: vec3<u32>
+) {
+  let row = wid.x;
+  let tid = lid.x;
   if (row >= params.out_dim) {
     return;
   }
+
   let packed_per_row = params.in_dim / 8u;
   let groups_per_row = params.in_dim / params.group_size;
+  let row_w_base = row * packed_per_row;
+  let row_g_base = row * groups_per_row;
+
   var acc: f32 = 0.0;
-  for (var p: u32 = 0u; p < packed_per_row; p = p + 1u) {
-    let packed = w_q4[row * packed_per_row + p];
-    let base_col = p * 8u;
-    let g_idx = row * groups_per_row + (base_col / params.group_size);
+  for (var p: u32 = tid; p < packed_per_row; p = p + 64u) {
+    let packed = w_q4[row_w_base + p];
+    let col = p * 8u;
+    let g_idx = row_g_base + (col / params.group_size);
     let s = scales[g_idx];
     let b = biases[g_idx];
-    for (var nib: u32 = 0u; nib < 8u; nib = nib + 1u) {
-      let q = f32((packed >> (nib * 4u)) & 0xFu);
-      acc = acc + (q * s + b) * x_in[base_col + nib];
-    }
+
+    let q0 = f32(packed & 0xFu);
+    let q1 = f32((packed >> 4u) & 0xFu);
+    let q2 = f32((packed >> 8u) & 0xFu);
+    let q3 = f32((packed >> 12u) & 0xFu);
+    let q4 = f32((packed >> 16u) & 0xFu);
+    let q5 = f32((packed >> 20u) & 0xFu);
+    let q6 = f32((packed >> 24u) & 0xFu);
+    let q7 = f32((packed >> 28u) & 0xFu);
+
+    let v0 = vec4<f32>(fma(q0, s, b), fma(q1, s, b), fma(q2, s, b), fma(q3, s, b));
+    let x0 = vec4<f32>(x_in[col], x_in[col + 1u], x_in[col + 2u], x_in[col + 3u]);
+    let v1 = vec4<f32>(fma(q4, s, b), fma(q5, s, b), fma(q6, s, b), fma(q7, s, b));
+    let x1 = vec4<f32>(x_in[col + 4u], x_in[col + 5u], x_in[col + 6u], x_in[col + 7u]);
+
+    acc = acc + dot(v0, x0) + dot(v1, x1);
   }
-  y_out[row] = acc;
+
+  partials[tid] = acc;
+  workgroupBarrier();
+
+  for (var stride: u32 = 32u; stride > 0u; stride = stride >> 1u) {
+    if (tid < stride) {
+      partials[tid] = partials[tid] + partials[tid + stride];
+    }
+    workgroupBarrier();
+  }
+
+  if (tid == 0u) {
+    y_out[row] = partials[0];
+  }
 }
 `;
 
