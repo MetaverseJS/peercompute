@@ -459,3 +459,64 @@ test('SOS Second-Order Diffusion (1998) + Cilk Work-Stealing (1999) + Yin-2018 T
     assert.ok(Math.abs(agg[i] - 1.0) < 1e-6, `sign-flip attack not defeated at coord ${i}: ${agg[i]}`);
   }
 });
+
+
+test('Live integration: peercompute/inference exports CA suite, commitDiLoCoOuterStep defeats 5-peer sign-flip via Yin-2018 Trimmed Mean, and MothraPeerRuntime ingests CA heartbeats', async () => {
+  const inf = await import('../../src/peercompute/inference.js');
+  assert.equal(typeof inf.MothraCellularAutomataEngine, 'function');
+  assert.equal(typeof inf.VivaldiCoordinate, 'function');
+  assert.equal(typeof inf.sinkhornOptimalTransportPlacement, 'function');
+  assert.equal(typeof inf.StreamingDilocoCoordinator, 'function');
+  assert.equal(typeof inf.computeToplocProof, 'function');
+  assert.equal(typeof inf.coordinateWiseTrimmedMean, 'function');
+  assert.equal(inf.MOTHRA_PACKET_CA_HEARTBEAT, 3);
+
+  const wasm = await loadWasmExports();
+  const pool = new inf.MothraTensorCorePool(wasm, {
+    modelId: 'qllm-v8-native',
+    modelFamily: 'qllm',
+    sessionHash: 'trim-live',
+    numLayers: 1,
+    expertsPerLayer: 8,
+    expertBytes: 16 * 1024 * 1024,
+    dilocoConfig: { quorumFloor: 3, outerLr: 1.0, outerMomentum: 0.0 }
+  });
+  const now = 20000;
+  for (const id of ['h1', 'h2', 'h3', 'h4', 'sign-flip-byz']) {
+    pool.registerPeer({ peerId: id, vramBudgetBytes: 256 * 1024 * 1024, maxBufferBytes: 256 * 1024 * 1024, nowMs: now });
+  }
+  const theta = new Float32Array(16).fill(0.0);
+  const honestD = new Float32Array(16).fill(0.1);
+  const evilD = new Float32Array(16).fill(-0.1); // IDENTICAL L2 norm -> evades norm-MAD!
+  const receipt = pool.commitDiLoCoOuterStep(
+    theta,
+    [
+      { peerId: 'h1', sessionHash: 'trim-live', innerStepsCompleted: 4, delta: honestD },
+      { peerId: 'h2', sessionHash: 'trim-live', innerStepsCompleted: 4, delta: honestD },
+      { peerId: 'h3', sessionHash: 'trim-live', innerStepsCompleted: 4, delta: honestD },
+      { peerId: 'h4', sessionHash: 'trim-live', innerStepsCompleted: 4, delta: honestD },
+      { peerId: 'sign-flip-byz', sessionHash: 'trim-live', innerStepsCompleted: 4, delta: evilD }
+    ],
+    now
+  );
+  assert.equal(receipt.committed, true);
+  // With Yin-2018 trimmed mean active automatically at >=5 peers, evil -0.1 is trimmed away -> theta moves to +0.1!
+  assert.ok(Math.abs(theta[0] - 0.1) < 1e-5, `expected trimmed outer update ~0.1, got ${theta[0]}`);
+
+  // Live MothraPeerRuntime CA heartbeat + Vivaldi coordinate update over encrypted in-memory mesh
+  const mesh = new inf.InMemoryEncryptedPeerMesh();
+  const caA = new inf.MothraCellularAutomataEngine({ peerId: 'rt-a', wasmExports: wasm, gravity: 100 });
+  const caB = new inf.MothraCellularAutomataEngine({ peerId: 'rt-b', wasmExports: wasm, gravity: 900, supernodeAnchor: true });
+  const rtA = new inf.MothraPeerRuntime({ localPeerId: 'rt-a', pool, transport: mesh.createTransport('rt-a'), caEngine: caA });
+  const rtB = new inf.MothraPeerRuntime({ localPeerId: 'rt-b', pool, transport: mesh.createTransport('rt-b'), caEngine: caB });
+  await rtA.start();
+  await rtB.start();
+  const hbFrame = inf.encodeMothraWirePacket(
+    inf.MOTHRA_PACKET_CA_HEARTBEAT,
+    { peerId: 'rt-b', edge: { linkTier: 1.0, bwMbps: 2500, rttMs: 1.5 }, vivaldi: { x: 1, y: 0, z: 0, height: 0.5, error: 0.5 }, rttMs: 1.5 },
+    caB.exportHeartbeat()
+  );
+  await mesh.createTransport('rt-b').send('rt-a', inf.MOTHRA_DILOCO_PROTOCOL, hbFrame);
+  assert.ok(caA.neighbors.has('rt-b'), 'MothraPeerRuntime must ingest CA heartbeat into caEngine');
+  assert.equal(caA.neighbors.get('rt-b').state.supernodeAnchor, true);
+});

@@ -15,6 +15,7 @@ import {
 } from './mothraTensorCorePool.js';
 import {
   MOTHRA_PACKET_ACTIVATION,
+  MOTHRA_PACKET_CA_HEARTBEAT,
   MOTHRA_PACKET_DILOCO_DELTA,
   WGSL_LORA_INNER_STEP_FWD_BWD,
   decodeDiLoCoDeltaPacket,
@@ -23,6 +24,7 @@ import {
   encodeMothraWirePacket,
   runLoRAInnerStepReference
 } from './mothraPeerBridge.js';
+import { VivaldiCoordinate } from './mothraCellularAutomata.js';
 
 export const MOTHRA_DILOCO_PROTOCOL = '/peercompute/mothra-diloco/1.0.0';
 
@@ -107,7 +109,9 @@ export class MothraPeerRuntime {
     pool,
     transport,
     gpuDevice = null,
-    localExpertHandler = null
+    localExpertHandler = null,
+    caEngine = null,
+    vivaldi = null
   }) {
     if (!localPeerId || !pool || !transport) {
       throw new Error('localPeerId, pool, and transport are required');
@@ -116,6 +120,8 @@ export class MothraPeerRuntime {
     this.pool = pool;
     this.transport = transport;
     this.localExpertHandler = localExpertHandler;
+    this.caEngine = caEngine;
+    this.vivaldi = vivaldi || new VivaldiCoordinate();
     this.pendingDeltas = [];
     this.executor = new WebGPUMothraExecutor({
       gpuDevice,
@@ -164,6 +170,15 @@ export class MothraPeerRuntime {
         throw new Error(`Spoofed DiLoCo delta peerId: expected ${fromPeerId}, got ${deltaMsg.peerId}`);
       }
       this.pendingDeltas.push(deltaMsg);
+      return null;
+    }
+    if (decoded.kind === MOTHRA_PACKET_CA_HEARTBEAT) {
+      if (this.caEngine) {
+        this.caEngine.observeNeighborHeartbeat(fromPeerId, decoded.payload, decoded.metadata?.edge || {});
+      }
+      if (decoded.metadata?.vivaldi && Number.isFinite(decoded.metadata?.rttMs)) {
+        this.vivaldi.update(decoded.metadata.vivaldi, decoded.metadata.rttMs);
+      }
       return null;
     }
     throw new Error(`Unsupported MoThRA wire packet kind: ${decoded.kind}`);

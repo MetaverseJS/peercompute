@@ -13,7 +13,7 @@
  * - Fail-closed browser hostility gates: `GPUDeviceLost`, WASM linear-memory cap, tab `visibilityState`, and heartbeat TTL
  */
 
-import { verifyToplocProof } from './mothraCellularAutomata.js';
+import { coordinateWiseTrimmedMean, verifyToplocProof } from './mothraCellularAutomata.js';
 
 export const MOTHRA_TENSORCORE_POOL_SCHEMA = 'peercompute.mothra_tensorcore_pool.v1';
 export const DILOCO_ROUND_RECEIPT_SCHEMA = 'peercompute.tensorcore_diloco_round.v1';
@@ -534,7 +534,12 @@ export class MothraTensorCorePool {
     thetaGlobal,
     contributions,
     nowMs = Date.now(),
-    { referenceToplocProof = null, requireToplocForBrowserPeers = false } = {}
+    {
+      referenceToplocProof = null,
+      requireToplocForBrowserPeers = false,
+      useTrimmedMean = null,
+      trimFraction = 0.2
+    } = {}
   ) {
     const accepted = [];
     const droppedReasons = [];
@@ -630,11 +635,17 @@ export class MothraTensorCorePool {
     }
 
     const totalWeight = filtered.reduce((s, c) => s + c.innerStepsCompleted, 0);
-    const avgDelta = new Float32Array(n);
-    for (const c of filtered) {
-      const w = c.innerStepsCompleted / totalWeight;
-      for (let i = 0; i < n; i += 1) {
-        avgDelta[i] += w * c.vec[i];
+    const applyTrimmedMean = useTrimmedMean === true || (useTrimmedMean !== false && filtered.length >= 5);
+    let avgDelta;
+    if (applyTrimmedMean) {
+      avgDelta = coordinateWiseTrimmedMean(filtered.map((c) => c.vec), trimFraction);
+    } else {
+      avgDelta = new Float32Array(n);
+      for (const c of filtered) {
+        const w = c.innerStepsCompleted / totalWeight;
+        for (let i = 0; i < n; i += 1) {
+          avgDelta[i] += w * c.vec[i];
+        }
       }
     }
 

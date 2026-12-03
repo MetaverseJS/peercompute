@@ -73,7 +73,9 @@ export {
 } from './inference/mothraTensorCorePool.js';
 export {
   MOTHRA_PACKET_ACTIVATION,
+  MOTHRA_PACKET_CA_HEARTBEAT,
   MOTHRA_PACKET_DILOCO_DELTA,
+  MOTHRA_PACKET_TOPLOC_PROOF,
   MOTHRA_WIRE_MAGIC,
   WGSL_LORA_INNER_STEP_FWD_BWD,
   buildMothraResidentLaneContract,
@@ -84,6 +86,28 @@ export {
   encodeMothraWirePacket,
   runLoRAInnerStepReference
 } from './inference/mothraPeerBridge.js';
+export {
+  CA_HEARTBEAT_BYTES,
+  CA_HEARTBEAT_MAGIC,
+  CA_LINK_TIER,
+  DEFAULT_CA_PARAMS,
+  MothraCellularAutomataEngine,
+  StreamingDilocoCoordinator,
+  TOPLOC_PRIME,
+  VivaldiCoordinate,
+  caEdgeConductanceRef,
+  caMigrationPotentialRef,
+  caShouldMigrateRef,
+  computeSosEffectivePressure,
+  computeToplocProof,
+  coordinateWiseTrimmedMean,
+  decodeCAHeartbeat,
+  encodeCAHeartbeat,
+  rankNeighborsTMan,
+  selectWorkStealVictim,
+  sinkhornOptimalTransportPlacement,
+  verifyToplocProof
+} from './inference/mothraCellularAutomata.js';
 export {
   InMemoryEncryptedPeerMesh,
   MOTHRA_DILOCO_PROTOCOL,
