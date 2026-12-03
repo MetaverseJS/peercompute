@@ -507,8 +507,8 @@ test('Live integration: peercompute/inference exports CA suite, commitDiLoCoOute
   const mesh = new inf.InMemoryEncryptedPeerMesh();
   const caA = new inf.MothraCellularAutomataEngine({ peerId: 'rt-a', wasmExports: wasm, gravity: 100 });
   const caB = new inf.MothraCellularAutomataEngine({ peerId: 'rt-b', wasmExports: wasm, gravity: 900, supernodeAnchor: true });
-  const rtA = new inf.MothraPeerRuntime({ localPeerId: 'rt-a', pool, transport: mesh.createTransport('rt-a'), caEngine: caA });
-  const rtB = new inf.MothraPeerRuntime({ localPeerId: 'rt-b', pool, transport: mesh.createTransport('rt-b'), caEngine: caB });
+  const rtA = new inf.MothraPeerRuntime({ localPeerId: 'rt-a', pool, transport: mesh.transportFor('rt-a'), caEngine: caA });
+  const rtB = new inf.MothraPeerRuntime({ localPeerId: 'rt-b', pool, transport: mesh.transportFor('rt-b'), caEngine: caB });
   await rtA.start();
   await rtB.start();
   const hbFrame = inf.encodeMothraWirePacket(
@@ -516,7 +516,7 @@ test('Live integration: peercompute/inference exports CA suite, commitDiLoCoOute
     { peerId: 'rt-b', edge: { linkTier: 1.0, bwMbps: 2500, rttMs: 1.5 }, vivaldi: { x: 1, y: 0, z: 0, height: 0.5, error: 0.5 }, rttMs: 1.5 },
     caB.exportHeartbeat()
   );
-  await mesh.createTransport('rt-b').send('rt-a', inf.MOTHRA_DILOCO_PROTOCOL, hbFrame);
+  await mesh.transportFor('rt-b').send('rt-a', inf.MOTHRA_DILOCO_PROTOCOL, hbFrame);
   assert.ok(caA.neighbors.has('rt-b'), 'MothraPeerRuntime must ingest CA heartbeat into caEngine');
   assert.equal(caA.neighbors.get('rt-b').state.supernodeAnchor, true);
 });
