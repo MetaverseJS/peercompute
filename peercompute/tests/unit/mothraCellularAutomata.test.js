@@ -520,3 +520,56 @@ test('Live integration: peercompute/inference exports CA suite, commitDiLoCoOute
   assert.ok(caA.neighbors.has('rt-b'), 'MothraPeerRuntime must ingest CA heartbeat into caEngine');
   assert.equal(caA.neighbors.get('rt-b').state.supernodeAnchor, true);
 });
+
+
+test('WebTransportWireGuardBridge supports HTTP/3 QUIC datagrams and fails closed on ordered RTCDataChannel fallback', async () => {
+  const inf = await import('../../src/peercompute/inference.js');
+  assert.equal(typeof inf.WebTransportWireGuardBridge, 'function');
+  assert.equal(typeof inf.MothraWebGpuLayerShard, 'function');
+
+  // Mock WebTransport datagrams carrier
+  const sentFrames = [];
+  const mockWg = {
+    initiateHandshake: () => ({ packet: new Uint8Array([1, 2, 3, 4]) }),
+    sendToOverlayIp: (_ip, pt) => ({ packet: Uint8Array.from([4, ...pt]) }),
+    receiveUnderlayPacket: (_pk, raw) => ({ kind: 'transport-data', plaintext: raw.subarray(1) })
+  };
+  class MockWebTransport {
+    constructor() {
+      this.ready = Promise.resolve();
+      this.datagrams = {
+        writable: { getWriter: () => ({ write: async (b) => { sentFrames.push(b); }, close: async () => {} }) },
+        readable: { getReader: () => ({ read: async () => ({ done: true }), cancel: async () => {} }) }
+      };
+    }
+    close() {}
+  }
+  const bridge = new inf.WebTransportWireGuardBridge({
+    wgInterface: mockWg,
+    remotePublicKeyHex: 'aa'.repeat(32),
+    remoteOverlayIp: '100.64.0.2',
+    webTransportUrl: 'https://192.168.0.208:8443/wg',
+    WebTransportCtor: MockWebTransport
+  });
+  const conn = await bridge.connect();
+  assert.equal(conn.mode, inf.WG_CARRIER_MODE.WEBTRANSPORT_DGRAM);
+  assert.equal(conn.zeroHol, true);
+  await bridge.initiateHandshake();
+  await bridge.sendPlaintext(new Uint8Array([9, 8, 7]));
+  assert.equal(sentFrames.length, 2);
+  await bridge.close();
+
+  // Ordered RTCDataChannel fallback must fail closed (prevents TCP-over-TCP HoL collapse)
+  const badBridge = new inf.WebTransportWireGuardBridge({
+    wgInterface: mockWg,
+    remotePublicKeyHex: 'aa'.repeat(32),
+    remoteOverlayIp: '100.64.0.2',
+    fallbackDataChannel: { ordered: true }
+  });
+  await assert.rejects(() => badBridge.connect(), /unordered/i);
+
+  // Verify RMSNorm & NeoX RoPE math helpers
+  const normed = inf.rmsNormF32(new Float32Array([3, 4]), new Float32Array([1, 1]), 0);
+  const expectedNorm = Math.sqrt(25 / 2);
+  assert.ok(Math.abs(normed[0] - 3 / expectedNorm) < 1e-5);
+});

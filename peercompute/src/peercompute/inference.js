@@ -109,6 +109,17 @@ export {
   verifyToplocProof
 } from './inference/mothraCellularAutomata.js';
 export {
+  WGSL_INT4_GEMV_2D,
+  MothraWebGpuLayerShard,
+  applyNeoXRoPEInPlace,
+  applyPerHeadRmsNormInPlace,
+  rmsNormF32
+} from './inference/mothraWebGpuTransformer.js';
+export {
+  WG_CARRIER_MODE,
+  WebTransportWireGuardBridge
+} from './inference/mothraWebTransportWg.js';
+export {
   InMemoryEncryptedPeerMesh,
   MOTHRA_DILOCO_PROTOCOL,
   MothraPeerRuntime,
