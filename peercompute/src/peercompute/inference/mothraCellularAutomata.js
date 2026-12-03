@@ -867,3 +867,161 @@ export class MothraCellularAutomataEngine {
     return { granted: true, tick: tickKey, remainingTickets: this.availableTickets - set.size };
   }
 }
+
+
+/**
+ * Classic Foundation 1: Vivaldi Decentralized Network Coordinates
+ * (Dabek, Cox, Kaashoek & Morris, ACM SIGCOMM 2004).
+ *
+ * Models the mesh as a 3D Euclidean + access-link height spring-mass system so any peer
+ * predicts RTT to any other peer without O(N^2) probing:
+ *   RTT_pred(a, b) = ||a.xyz - b.xyz||_2 + a.height + b.height
+ */
+export class VivaldiCoordinate {
+  constructor({ x = 0, y = 0, z = 0, height = 1.0, error = 1.0, ce = 0.25, cc = 0.25 } = {}) {
+    this.x = Number.isFinite(x) ? x : 0;
+    this.y = Number.isFinite(y) ? y : 0;
+    this.z = Number.isFinite(z) ? z : 0;
+    this.height = Math.max(0.01, Number.isFinite(height) ? height : 1.0);
+    this.error = Math.max(0.01, Number.isFinite(error) ? error : 1.0);
+    this.ce = ce;
+    this.cc = cc;
+  }
+
+  predictRtt(other) {
+    const dx = this.x - other.x;
+    const dy = this.y - other.y;
+    const dz = this.z - other.z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) + this.height + other.height;
+  }
+
+  update(remote, measuredRttMs) {
+    if (!remote || !Number.isFinite(measuredRttMs) || measuredRttMs < 0) return this.error;
+    const est = this.predictRtt(remote);
+    const rtt = Math.max(0.05, measuredRttMs);
+    const w = this.error / (this.error + Math.max(0.01, remote.error || 1.0));
+    const relErr = Math.abs(est - rtt) / rtt;
+    this.error = relErr * this.ce * w + this.error * (1 - this.ce * w);
+    this.error = Math.min(2.0, Math.max(0.01, this.error));
+
+    const delta = this.cc * w;
+    const force = delta * (rtt - est);
+    let dx = this.x - remote.x;
+    let dy = this.y - remote.y;
+    let dz = this.z - remote.z;
+    let dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist < 1e-6) {
+      // Deterministic symmetry break when two nodes start at origin
+      dx = 1e-3;
+      dy = -1e-3;
+      dz = 1e-3;
+      dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    this.x += (dx / dist) * force;
+    this.y += (dy / dist) * force;
+    this.z += (dz / dist) * force;
+    this.height = Math.max(0.01, this.height + force * 0.25);
+    return this.error;
+  }
+}
+
+/**
+ * Classic Foundation 2: T-Man Gossip Topology Ranking
+ * (Jelasity, Montresor & Babaoglu, 2005).
+ *
+ * Ranks candidate peers into a self-organizing low-latency / high-gravity cluster view
+ * using Vivaldi predicted RTT, gravity attraction, and expert bitmask overlap.
+ */
+export function rankNeighborsTMan(localCoord, localExpertMask, candidates, { limit = 8 } = {}) {
+  const scored = [];
+  for (const c of candidates) {
+    if (!c || c.online === false) continue;
+    const predRtt = (localCoord && c.vivaldi)
+      ? localCoord.predictRtt(c.vivaldi)
+      : Math.max(0.1, Number(c.rttMs) || 50);
+    // Bitmask popcount of shared hot experts (Schelling affinity)
+    let shared = (BigInt(localExpertMask || 0n) & BigInt(c.hotExpertBitmask || 0n));
+    let overlap = 0;
+    while (shared > 0n) {
+      overlap += Number(shared & 1n);
+      shared >>= 1n;
+    }
+    const gravityBonus = Math.log2(1 + Math.max(0, Number(c.gravity) || 0));
+    const score = (gravityBonus * 2.0 + overlap * 1.5) / (1.0 + predRtt * 0.1);
+    scored.push({ peerId: c.peerId, predRtt, overlap, score });
+  }
+  scored.sort((a, b) => (b.score - a.score) || String(a.peerId).localeCompare(String(b.peerId)));
+  return scored.slice(0, Math.max(1, limit | 0));
+}
+
+/**
+ * Classic Foundation 3: Second-Order Diffusive Load Balancing (SOS)
+ * (Muthukrishnan, Ghosh & Schultz, SPAA / ToCS 1998; accelerates Cybenko 1989
+ * from O(1/lambda_2) to O(1/sqrt(lambda_2)) on sparse meshes).
+ */
+export function computeSosEffectivePressure(currentPressure, prevPressure, betaSos = 0.45) {
+  if (!Number.isFinite(currentPressure) || !Number.isFinite(prevPressure)) return 0;
+  const b = Math.min(0.85, Math.max(0, Number(betaSos) || 0));
+  return Math.max(0, currentPressure + b * (currentPressure - prevPressure));
+}
+
+/**
+ * Classic Foundation 4: Cilk Idle Work-Stealing
+ * (Blumofe & Leiserson, FOCS 1994 / JACM 1999: T_P = T_1/P + O(T_inf), S_P <= S_1 * P).
+ *
+ * Allows an idle high-gravity peer (e.g. V100 / Apple Silicon Supernode) to proactively
+ * steal a slab/task from its most congested live neighbor.
+ */
+export function selectWorkStealVictim(thiefEngine, { minVictimPressure = 0.65, maxThiefPressure = 0.35, nowMs = Date.now() } = {}) {
+  if (!thiefEngine || thiefEngine.pressure > maxThiefPressure || thiefEngine.availableTickets <= 0) {
+    return null;
+  }
+  let best = null;
+  for (const [nid, entry] of thiefEngine.neighbors.entries()) {
+    if (!entry.state.online || (nowMs - entry.lastSeenMs) > thiefEngine.params.heartbeatTimeoutMs) {
+      continue;
+    }
+    if (entry.state.pressure < minVictimPressure) continue;
+    const conductance = thiefEngine.computeEdgeConductance(entry.edge);
+    if (conductance <= 0) continue;
+    const stealScore = (entry.state.pressure - thiefEngine.pressure) * conductance;
+    if (!best || stealScore > best.stealScore) {
+      best = { victimPeerId: nid, victimPressure: entry.state.pressure, stealScore };
+    }
+  }
+  return best;
+}
+
+/**
+ * Classic Foundation 5: Coordinate-Wise Trimmed Mean
+ * (Yin, Chen, Ramchandran & Bartlett, ICML 2018).
+ *
+ * Defeats norm-preserving Byzantine sign-flip attacks that evade L2-norm MAD filtering
+ * by trimming the lowest and highest `trimFraction` values independently per coordinate.
+ */
+export function coordinateWiseTrimmedMean(vectors, trimFraction = 0.2) {
+  if (!Array.isArray(vectors) || vectors.length === 0) {
+    throw new Error('coordinateWiseTrimmedMean requires at least 1 vector');
+  }
+  const n = vectors.length;
+  const d = vectors[0].length;
+  const beta = Math.min(0.49, Math.max(0, Number(trimFraction) || 0));
+  const trimK = Math.floor(n * beta);
+  if (n - 2 * trimK <= 0) {
+    throw new Error('trimFraction removes all vectors');
+  }
+  const out = new Float32Array(d);
+  const col = new Float64Array(n);
+  for (let i = 0; i < d; i += 1) {
+    for (let j = 0; j < n; j += 1) {
+      const v = vectors[j][i];
+      if (!Number.isFinite(v)) throw new Error('Non-finite value in coordinateWiseTrimmedMean');
+      col[j] = v;
+    }
+    col.sort();
+    let sum = 0;
+    for (let j = trimK; j < n - trimK; j += 1) sum += col[j];
+    out[i] = sum / (n - 2 * trimK);
+  }
+  return out;
+}

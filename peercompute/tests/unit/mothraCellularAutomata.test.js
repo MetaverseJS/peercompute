@@ -16,7 +16,12 @@ import {
   verifyToplocProof,
   sinkhornOptimalTransportPlacement,
   StreamingDilocoCoordinator,
-  MothraCellularAutomataEngine
+  MothraCellularAutomataEngine,
+  VivaldiCoordinate,
+  rankNeighborsTMan,
+  computeSosEffectivePressure,
+  selectWorkStealVictim,
+  coordinateWiseTrimmedMean
 } from '../../src/peercompute/inference/mothraCellularAutomata.js';
 import { MothraTensorCorePool } from '../../src/peercompute/inference/mothraTensorCorePool.js';
 
@@ -377,4 +382,80 @@ test('64-peer heterogeneous mesh (V100 + LAN + 59 browsers): automatic gravity c
   // Self-healing vacuum check: kill lan-mac-0 (advance clock past 5000ms timeout)
   const healStep = peers[6].evaluateLocalMigrationStep({ nowMs: now + 20000 });
   assert.ok(healStep.healedOrphans.length >= 1, 'must detect dead neighbor vacuum in 1 CA tick');
+});
+
+
+test('Vivaldi (SIGCOMM 2004) + T-Man (2005) converge LAN/WAN coordinates and rank nearby high-gravity clusters first', () => {
+  // 2 LAN clusters (1ms intra-LAN, 80ms cross-WAN)
+  const nodes = [
+    { id: 'lanA-0', cluster: 0, coord: new VivaldiCoordinate({ x: 1, y: 0, z: 0 }) },
+    { id: 'lanA-1', cluster: 0, coord: new VivaldiCoordinate({ x: 2, y: 1, z: 0 }) },
+    { id: 'lanB-0', cluster: 1, coord: new VivaldiCoordinate({ x: 50, y: 0, z: 0 }) },
+    { id: 'lanB-1', cluster: 1, coord: new VivaldiCoordinate({ x: 52, y: 1, z: 0 }) }
+  ];
+  for (let round = 0; round < 60; round += 1) {
+    for (let i = 0; i < nodes.length; i += 1) {
+      for (let j = 0; j < nodes.length; j += 1) {
+        if (i === j) continue;
+        const trueRtt = nodes[i].cluster === nodes[j].cluster ? 2.0 : 80.0;
+        nodes[i].coord.update(nodes[j].coord, trueRtt);
+      }
+    }
+  }
+  const intraPred = nodes[0].coord.predictRtt(nodes[1].coord);
+  const crossPred = nodes[0].coord.predictRtt(nodes[2].coord);
+  assert.ok(intraPred < 15, `expected low intra-LAN predicted RTT, got ${intraPred}`);
+  assert.ok(crossPred > 50, `expected high cross-WAN predicted RTT, got ${crossPred}`);
+
+  const ranked = rankNeighborsTMan(nodes[0].coord, 0b1111n, [
+    { peerId: 'wan-v100', vivaldi: nodes[2].coord, gravity: 500, hotExpertBitmask: 0b0001n, online: true },
+    { peerId: 'lan-v100', vivaldi: nodes[1].coord, gravity: 500, hotExpertBitmask: 0b1111n, online: true }
+  ]);
+  assert.equal(ranked[0].peerId, 'lan-v100', 'T-Man must rank nearby shared-expert V100 first');
+});
+
+test('SOS Second-Order Diffusion (1998) + Cilk Work-Stealing (1999) + Yin-2018 Trimmed Mean defeat sign-flip attack', async () => {
+  const wasm = await loadWasmExports();
+  // SOS momentum amplifies rising load trend vs steady state
+  assert.ok(computeSosEffectivePressure(0.8, 0.4, 0.5) > 0.8);
+  assert.equal(computeSosEffectivePressure(0.5, 0.5, 0.5), 0.5);
+
+  // Cilk work-stealing: idle V100 Supernode steals from overloaded browser tab
+  const slab = 16 * 1024 * 1024;
+  const v100 = new MothraCellularAutomataEngine({
+    peerId: 'idle-v100',
+    wasmExports: wasm,
+    gravity: 1000,
+    vramBudgetBytes: 16 * slab,
+    slabBytes: slab,
+    supernodeAnchor: true
+  });
+  const busyBrowser = new MothraCellularAutomataEngine({
+    peerId: 'busy-browser',
+    wasmExports: wasm,
+    gravity: 8,
+    vramBudgetBytes: 4 * slab,
+    slabBytes: slab
+  });
+  busyBrowser.residentExperts.set(1, { hits: 10, pinned: false, replicaCount: 1 });
+  busyBrowser.residentExperts.set(2, { hits: 10, pinned: false, replicaCount: 1 });
+  busyBrowser.residentExperts.set(3, { hits: 10, pinned: false, replicaCount: 1 });
+
+  const now = 50000;
+  v100.observeNeighborHeartbeat('busy-browser', busyBrowser.exportHeartbeat(), {
+    linkTier: CA_LINK_TIER.WEBTRANSPORT_WG,
+    bwMbps: 1000,
+    rttMs: 2.0
+  }, now);
+  const victim = selectWorkStealVictim(v100, { nowMs: now });
+  assert.ok(victim && victim.victimPeerId === 'busy-browser', 'Idle V100 must select overloaded browser as steal victim');
+
+  // Yin et al. (ICML 2018) Coordinate-Wise Trimmed Mean defeats norm-preserving sign-flip attack:
+  // 4 honest peers send +1.0, 1 Byzantine peer sends -1.0 (IDENTICAL L2 norm -> evades norm-MAD!)
+  const honest = new Float32Array(32).fill(1.0);
+  const signFlipByzantine = new Float32Array(32).fill(-1.0);
+  const agg = coordinateWiseTrimmedMean([honest, honest, honest, honest, signFlipByzantine], 0.2);
+  for (let i = 0; i < 32; i += 1) {
+    assert.ok(Math.abs(agg[i] - 1.0) < 1e-6, `sign-flip attack not defeated at coord ${i}: ${agg[i]}`);
+  }
 });
