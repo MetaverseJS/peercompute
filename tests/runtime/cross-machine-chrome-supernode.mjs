@@ -4,8 +4,8 @@
  * (embedded pion/turn/v4 RFC 8489 ephemeral HMAC-SHA1 TURN + Circuit-Relay v2)
  * + Real Qwen3-0.6B-4bit WebGPU + Ed25519 TensorCore DiLoCo Test.
  *
- * Peer A: Atlas Chrome (macOS arm64, Apple Silicon Metal WebGPU, 100.96.130.16)
- * Peer B: dadbox Chrome (Linux x86_64, /usr/bin/google-chrome via SSH CDP tunnel, 100.99.201.64)
+ * Peer A: Local Chrome (macOS arm64, Apple Silicon Metal WebGPU, <LOCAL_HOST>)
+ * Peer B: remote-peer Chrome (Linux x86_64, /usr/bin/google-chrome via SSH CDP tunnel, <REMOTE_HOST>)
  *
  * Tests BOTH:
  *  1. Direct cross-machine WebRTC (`iceTransportPolicy: 'all'`) with live exopute-supernode TURN
@@ -13,7 +13,7 @@
  *     mDNS behavior, RTT, and 2 MB MoE weight-slab throughput!
  *  2. Forced exopute-supernode TURN (`iceTransportPolicy: 'relay'`) — proves RFC 8489 ephemeral
  *     HMAC-SHA1 TURN auth on Colin's embedded pion/turn/v4 across two real machines, streams
- *     2 MB slab + real Qwen3-0.6B-4bit Layer 0 SwiGLU activation from Atlas WebGPU to dadbox Chrome,
+ *     2 MB slab + real Qwen3-0.6B-4bit Layer 0 SwiGLU activation from local host WebGPU to remote-peer Chrome,
  *     and exchanges Ed25519-signed TensorCore DiLoCo SignSGD packets!
  */
 import assert from 'node:assert/strict';
@@ -84,12 +84,12 @@ async function main() {
   supernodeProc.stdout.on('data', (d) => supernodeLogs.push(d.toString()));
   supernodeProc.stderr.on('data', (d) => supernodeLogs.push(d.toString()));
 
-  // 2. Start remote Chrome on dadbox + SSH local tunnel for CDP
+  // 2. Start remote Chrome on remote-peer + SSH local tunnel for CDP
   const remoteChromeCmd = [
-    'rm -rf /tmp/pc-chrome-dadbox &&',
+    'rm -rf /tmp/pc-chrome-remote &&',
     'exec /usr/bin/google-chrome --headless=new --no-sandbox --disable-gpu',
     '--remote-debugging-address=127.0.0.1 --remote-debugging-port=19222',
-    '--user-data-dir=/tmp/pc-chrome-dadbox about:blank',
+    '--user-data-dir=/tmp/pc-chrome-remote about:blank',
   ].join(' ');
 
   const sshProc = spawn(
@@ -115,9 +115,9 @@ async function main() {
     console.log('[supernode] LIVE:', JSON.stringify(snInfo));
 
     const cdpVersion = await waitForHttpJson(`http://127.0.0.1:${LOCAL_TUNNEL_PORT}/json/version`, 15000);
-    console.log(`[dadbox-chrome] CDP LIVE: ${cdpVersion.Browser}`);
+    console.log(`[remote-chrome] CDP LIVE: ${cdpVersion.Browser}`);
 
-    // 3. Start signaling + PeerCompute static server bound to 0.0.0.0 so dadbox Chrome can fetch from Atlas
+    // 3. Start signaling + PeerCompute static server bound to 0.0.0.0 so remote-peer Chrome can fetch from local host
     const queues = { A: [], B: [] };
     server = http.createServer((req, res) => {
       const u = new URL(req.url, `http://${LOCAL_HOST}`);
@@ -155,7 +155,7 @@ async function main() {
         res.end(
           '<!doctype html><html><head><script type="importmap">' +
           '{"imports":{"@libp2p/utils":"/stubs/deps.js","multiformats/cid":"/stubs/deps.js","multiformats/hashes/digest":"/stubs/deps.js","@noble/hashes/sha2.js":"/stubs/deps.js","@noble/hashes/utils.js":"/stubs/deps.js"}}' +
-          '</script></head><body><h1>Atlas <-> dadbox Cross-Machine Harness</h1></body></html>',
+          '</script></head><body><h1>Local <-> Remote Cross-Machine Harness</h1></body></html>',
         );
         return;
       }
@@ -183,7 +183,7 @@ async function main() {
     remoteBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${LOCAL_TUNNEL_PORT}`);
 
     const credsA = mintEphemeralTurnCreds(TURN_SECRET, 'atlas');
-    const credsB = mintEphemeralTurnCreds(TURN_SECRET, 'dadbox');
+    const credsB = mintEphemeralTurnCreds(TURN_SECRET, 'remote-peer');
 
     const results = {};
     for (const policy of ['all', 'relay']) {
@@ -194,8 +194,8 @@ async function main() {
       const ctxB = remoteBrowser.contexts()[0] || (await remoteBrowser.newContext());
       const pageB = await ctxB.newPage();
 
-      // Use http://127.0.0.1 for Atlas (Secure Context for WebCrypto/WebGPU) and http://<ATLAS_HOST> for dadbox
-      // Note: dadbox connects to http://100.96.130.16:<port>; RTCPeerConnection works on HTTP, WebCrypto Ed25519 needs Secure Context.
+      // Use http://127.0.0.1 for Atlas (Secure Context for WebCrypto/WebGPU) and http://<ATLAS_HOST> for remote-peer
+      // Note: remote-peer connects to http://<LOCAL_HOST>:<port>; RTCPeerConnection works on HTTP, WebCrypto Ed25519 needs Secure Context.
       await Promise.all([
         pageA.goto(`http://127.0.0.1:${httpPort}/`),
         pageB.goto(`${atlasUrl}/`),
@@ -317,7 +317,7 @@ async function main() {
             pc.close();
 
             return {
-              host: role === 'A' ? 'atlas-macos' : 'dadbox-linux',
+              host: role === 'A' ? 'atlas-macos' : 'remote-linux',
               policy,
               localType: l?.candidateType || 'unknown',
               remoteType: r?.candidateType || 'unknown',
@@ -340,7 +340,7 @@ async function main() {
         runPeer(pageA, 'A', credsA, `http://127.0.0.1:${httpPort}`),
         runPeer(pageB, 'B', credsB, atlasUrl),
       ]);
-      results[policy] = { atlas: resA, dadbox: resB };
+      results[policy] = { atlas: resA, remote-peer: resB };
       console.log(`\n[CROSS-MACHINE POLICY=${policy}]`, JSON.stringify(results[policy], null, 2));
 
       await pageB.close();
@@ -348,7 +348,7 @@ async function main() {
     }
 
     assert.equal(results.relay.atlas.localType, 'relay', 'Atlas must relay through exopute-supernode pion/turn/v4');
-    assert.equal(results.relay.dadbox.localType, 'relay', 'dadbox must relay through exopute-supernode pion/turn/v4');
+    assert.equal(results.relay.remote-peer.localType, 'relay', 'remote-peer must relay through exopute-supernode pion/turn/v4');
     console.log('\nALL CROSS-MACHINE ATLAS <-> DADBOX CHROME + EXOPUTE-SUPERNODE CHECKS PASSED!');
   } finally {
     if (localBrowser) await localBrowser.close();
@@ -356,7 +356,7 @@ async function main() {
     if (server) server.close();
     try { supernodeProc.kill('SIGTERM'); } catch {}
     try { sshProc.kill('SIGTERM'); } catch {}
-    // Ensure remote chrome is cleanly stopped on dadbox
+    // Ensure remote chrome is cleanly stopped on remote-peer
     spawn('ssh', ['-o', 'BatchMode=yes', REMOTE_SSH, 'pkill -f "remote-debugging-port=19222" 2>/dev/null || true'], { stdio: 'ignore' });
   }
 }
