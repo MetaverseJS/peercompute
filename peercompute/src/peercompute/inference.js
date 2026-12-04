@@ -120,6 +120,12 @@ export {
   WebTransportWireGuardBridge
 } from './inference/mothraWebTransportWg.js';
 export {
+  MOONLAB_VENDOR_VERSION,
+  estimateMoonlabTileBytes,
+  loadVendoredMoonlab,
+  runMoonlabQuantumTile
+} from './inference/mothraMoonlabBridge.js';
+export {
   InMemoryEncryptedPeerMesh,
   MOTHRA_DILOCO_PROTOCOL,
   MothraPeerRuntime,
