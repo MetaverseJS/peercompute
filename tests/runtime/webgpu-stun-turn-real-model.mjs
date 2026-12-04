@@ -38,10 +38,10 @@ const SRC_ROOT = path.join(REPO_ROOT, 'peercompute/src/peercompute');
 const SAFETENSORS_PATH =
   process.env.MOTHRA_REAL_MODEL_PATH ||
   path.join(os.homedir(), '.cache/icc-models/qwen3-0.6b-4bit/model.safetensors');
-const GRRC_PATH =
-  process.env.MOTHRA_GRRC_PATH ||
-  '/Volumes/Sukkah/qllm-grrc-faculty-20261202/faculty_v7.grrc';
-const COTURN_BIN = process.env.COTURN_BIN || '/opt/homebrew/bin/turnserver';
+const GRRC_PATH = process.env.MOTHRA_GRRC_PATH || '';
+const COTURN_BIN =
+  process.env.COTURN_BIN ||
+  (fs.existsSync('/opt/homebrew/bin/turnserver') ? '/opt/homebrew/bin/turnserver' : 'turnserver');
 const RELAY_GO_BIN = process.env.RELAY_GO_BIN || '/tmp/peercompute-relay-go';
 
 function bf16BytesToFloat32Array(buf) {

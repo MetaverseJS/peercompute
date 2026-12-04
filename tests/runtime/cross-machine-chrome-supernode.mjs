@@ -31,9 +31,9 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const SRC_ROOT = path.join(REPO_ROOT, 'peercompute/src/peercompute');
 
-const SUPERNODE_BIN = process.env.SUPERNODE_BIN || '/tmp/exopute-supernode-darwin';
-const ATLAS_HOST = process.env.ATLAS_HOST || '100.96.130.16';
-const REMOTE_SSH = process.env.REMOTE_SSH || 'dadbox';
+const SUPERNODE_BIN = process.env.SUPERNODE_BIN || 'exopute-supernode';
+const LOCAL_HOST = process.env.LOCAL_HOST || '127.0.0.1';
+const REMOTE_SSH = process.env.REMOTE_SSH || '';
 const REMOTE_CDP_PORT = 19222;
 const LOCAL_TUNNEL_PORT = 19223;
 const TURN_PORT = 3478;
@@ -65,13 +65,14 @@ async function waitForHttpJson(url, timeoutMs = 10000) {
 async function main() {
   assert.ok(fs.existsSync(SUPERNODE_BIN), `exopute-supernode binary missing at ${SUPERNODE_BIN}`);
 
-  // 1. Start Colin's native Go exopute-supernode with embedded pion/turn/v4 on Atlas Tailscale IP
+  assert.ok(REMOTE_SSH, 'Set REMOTE_SSH=<ssh-host> and LOCAL_HOST=<reachable-ip> to run cross-machine harness');
+  // 1. Start native Go exopute-supernode with embedded pion/turn/v4 on LOCAL_HOST
   const supernodeLogs = [];
   const supernodeProc = spawn(
     SUPERNODE_BIN,
     [
       '-turn-udp', `0.0.0.0:${TURN_PORT}`,
-      '-turn-public-ip', ATLAS_HOST,
+      '-turn-public-ip', LOCAL_HOST,
       '-turn-secret', TURN_SECRET,
       '-listen-ws', '/ip4/0.0.0.0/tcp/0/ws',
       '-listen-tcp', '/ip4/0.0.0.0/tcp/0',
@@ -119,7 +120,7 @@ async function main() {
     // 3. Start signaling + PeerCompute static server bound to 0.0.0.0 so dadbox Chrome can fetch from Atlas
     const queues = { A: [], B: [] };
     server = http.createServer((req, res) => {
-      const u = new URL(req.url, `http://${ATLAS_HOST}`);
+      const u = new URL(req.url, `http://${LOCAL_HOST}`);
       if (u.pathname === '/send') {
         const to = u.searchParams.get('to');
         let b = '';
@@ -171,7 +172,7 @@ async function main() {
     });
     await new Promise((r) => server.listen(0, '0.0.0.0', r));
     const httpPort = server.address().port;
-    const atlasUrl = `http://${ATLAS_HOST}:${httpPort}`;
+    const atlasUrl = `http://${LOCAL_HOST}:${httpPort}`;
     console.log(`[http] Serving on ${atlasUrl}`);
 
     localBrowser = await chromium.launch({
@@ -332,7 +333,7 @@ async function main() {
               mbPerSec: Number(((TARGET / (1024 * 1024)) / (elapsedMs / 1000)).toFixed(2)),
             };
           },
-          { role, policy, atlasHost: ATLAS_HOST, turnPort: TURN_PORT, creds, sigBase },
+          { role, policy, atlasHost: LOCAL_HOST, turnPort: TURN_PORT, creds, sigBase },
         );
 
       const [resA, resB] = await Promise.all([
