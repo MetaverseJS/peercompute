@@ -170,12 +170,14 @@ export {
   getDefaultWorkerBootstrapURL,
   getDefaultWorkerFactory,
   getModelInferenceFactory,
+  getMoonlabQuantumTileExecutor,
   getPeerInferenceServiceFactory,
   listBuiltinTaskModules,
   registerBuiltinTaskModule,
   registerDefaultWorkerBootstrapURL,
   registerDefaultWorkerFactory,
   registerModelInferenceFactory,
+  registerMoonlabQuantumTileExecutor,
   registerPeerInferenceServiceFactory
 } from './runtime/extensionRegistry.js';
 

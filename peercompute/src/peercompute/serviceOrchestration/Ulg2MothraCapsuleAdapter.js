@@ -16,10 +16,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  estimateMoonlabTileBytes,
-  runMoonlabQuantumTile
-} from '../inference/mothraMoonlabBridge.js';
+import { getMoonlabQuantumTileExecutor } from '../runtime/extensionRegistry.js';
+
+function estimateMoonlabTileBytes(numQubits) {
+  if (!Number.isInteger(numQubits) || numQubits < 1 || numQubits > 30) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return 16 * (2 ** numQubits);
+}
 
 export const ULG2_WORLD_SCHEMA = 'ulg.world.v2';
 export const ULG2_WORLD_ABI_VERSION = 0x00020000;
@@ -558,6 +562,7 @@ export class Ulg2MothraCapsuleRouter {
     };
     this.handlers = options.handlers || {};
     this.localMoonlabMaxQubits = Number(options.localMoonlabMaxQubits ?? 26);
+    this.moonlabExecutor = typeof options.moonlabExecutor === 'function' ? options.moonlabExecutor : null;
   }
 
   async ensurePolicyWasm() {
@@ -637,7 +642,16 @@ export class Ulg2MothraCapsuleRouter {
 
     let execution = null;
     if (domain === 'moonlab' && meta.executeLocal !== false && executionTarget === 'local-browser-wasm' && Array.isArray(meta.gates)) {
-      execution = await runMoonlabQuantumTile({
+      const moonlabExec =
+        typeof options.moonlabExecutor === 'function'
+          ? options.moonlabExecutor
+          : (this.moonlabExecutor || getMoonlabQuantumTileExecutor());
+      if (typeof moonlabExec !== 'function') {
+        throw new Error(
+          'MoonLab quantum tile executor is not registered; import peercompute/inference or supply options.moonlabExecutor'
+        );
+      }
+      execution = await moonlabExec({
         numQubits: validatedNumQubits,
         gates: meta.gates,
         peerCaps,

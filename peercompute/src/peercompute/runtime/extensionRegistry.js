@@ -12,6 +12,7 @@ let modelInferenceFactory = null;
 let peerInferenceServiceFactory = null;
 let defaultWorkerBootstrapURL = null;
 let defaultWorkerFactory = null;
+let moonlabQuantumTileExecutor = null;
 const builtinTaskModules = new Map();
 
 export function registerModelInferenceFactory(factory) {
@@ -88,4 +89,15 @@ export function registerDefaultWorkerFactory(factory) {
 
 export function getDefaultWorkerFactory() {
   return defaultWorkerFactory;
+}
+
+export function registerMoonlabQuantumTileExecutor(executor) {
+  if (executor !== null && executor !== undefined && typeof executor !== 'function') {
+    throw new TypeError('MoonLab quantum tile executor must be a function or null');
+  }
+  moonlabQuantumTileExecutor = executor || null;
+}
+
+export function getMoonlabQuantumTileExecutor() {
+  return moonlabQuantumTileExecutor;
 }
