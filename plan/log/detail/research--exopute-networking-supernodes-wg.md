@@ -137,3 +137,13 @@
 - **Prompt time/date:** `2026-12-02 11:51:10 AKST` (`2026-12-02T11:51:10-09:00`)
 - **Prompt:** *"can you oush this branch to origin?"*
 - **Actions:** Verified branch state and pushed `research/exopute-networking-supernodes-wg` to `origin` with upstream tracking (`git push -u origin research/exopute-networking-supernodes-wg`).
+
+## 2026-12-05 16:10:48 AKST — Reviewed PR #17 (`tsotchke` / `feat/mothra-tensorcore-diloco-pool`)
+
+- **Prompt time/date:** `2026-12-05 16:10:48 AKST` (`2026-12-05T16:10:48-09:00`)
+- **Prompt:** *"I think tsotchke submitted a PR for peercompute. can you take a look at it and tell me what it does?"*
+- **Actions:**
+  - Listed PRs via `gh pr list` / `gh pr view 17` and fetched `refs/pull/17/head` into `FETCH_HEAD` (no working-tree checkout or source edits).
+  - Inspected all 33 changed files (`+31,904 / -0`), commit history, binary sizes, exports of `mothra_portable_policy.wasm`, and unit/runtime harnesses.
+  - Summarized PR #17's 5 major subsystems (MoThRA + TensorCore DiLoCo pool/bridge/runtime, 3-plane CA/Lyapunov/EPLB/TOPLOC/Sinkhorn/Vivaldi scheduler, 28-layer sharded WebGPU INT4 transformer, WebTransport↔WASM WireGuard datagram bridge, and vendored `@tsotchkecorp/moonlab@1.4.0` quantum simulator) along with concrete review findings (5.6 MB vendored Moonlab inside `src/peercompute/**` npm tarball scope, missing C source for `mothra_portable_policy.wasm`, broken `remote-peer` syntax in `tests/runtime/cross-machine-chrome-supernode.mjs`, `WebGPUMothraExecutor.executeLoRAInnerStep` running CPU reference while returning `'webgpu-verified'`, WASM wrapper shape mismatch in `mothraMoonlabBridge.js` and `MothraCellularAutomataEngine`, un-wired Ed25519/ReplayNonceGuard helpers, hardcoded `FORBIDDEN_MODEL_FAMILIES` Qwen blocklist, and macOS Metal-only runtime harness assumptions).
+- **Files touched:** `plan/log/detail/research--exopute-networking-supernodes-wg.md` only.
