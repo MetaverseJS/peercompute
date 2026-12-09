@@ -47,18 +47,26 @@ export async function runMoonlabQuantumTile({
     return { admitted: false, reason: 'invalid_qubit_count', blockMask: 1, requiredBytes };
   }
 
+  const isSafeBudget = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+  const vramBudget = peerCaps?.vramBudgetBytes;
+  const hostRamBudget = peerCaps?.hostRamBudgetBytes;
+  const maxBufferBudget = peerCaps?.maxBufferBytes;
+  if (!isSafeBudget(vramBudget) || !isSafeBudget(hostRamBudget) || !isSafeBudget(maxBufferBudget)) {
+    return { admitted: false, reason: 'invalid_peer_budget', blockMask: 1, requiredBytes };
+  }
+
   if (policyWasm?.mothra_wasm_admit_tile) {
     const mask = policyWasm.mothra_wasm_admit_tile(
       BigInt(requiredBytes),
       BigInt(requiredBytes),
-      BigInt(peerCaps.vramBudgetBytes || 0),
-      BigInt(peerCaps.hostRamBudgetBytes || 0),
-      BigInt(peerCaps.maxBufferBytes || 0)
+      BigInt(vramBudget),
+      BigInt(hostRamBudget),
+      BigInt(maxBufferBudget)
     );
     if (mask !== 0) {
       return { admitted: false, reason: 'mothra_wasm_policy_rejected', blockMask: mask, requiredBytes };
     }
-  } else if (requiredBytes > (peerCaps.vramBudgetBytes || 0) || requiredBytes > (peerCaps.maxBufferBytes || 0)) {
+  } else if (requiredBytes > vramBudget || requiredBytes > maxBufferBudget) {
     return { admitted: false, reason: 'peer_budget_exceeded', blockMask: 0x20, requiredBytes };
   }
 

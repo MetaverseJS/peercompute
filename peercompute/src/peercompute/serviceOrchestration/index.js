@@ -83,3 +83,22 @@ export {
   normalizeUlgTaskCapsule,
   summarizeUlgArtifact
 } from './ulgManifestAdapter.js';
+
+export {
+  ULG2_WORLD_SCHEMA,
+  ULG2_WORLD_ABI_VERSION,
+  ULG2_WORLD_ABI_FINGERPRINT,
+  ULG2_MOTHRA_CAPSULE_ADAPTER_SCHEMA,
+  ULG2_MOTHRA_CAPSULE_RESULT_SCHEMA,
+  ULG2_MOTHRA_CAPSULE_TELEMETRY_SCHEMA,
+  ULG2_MOTHRA_BLOCK_BITS,
+  Ulg2MothraCapsuleRouter,
+  Ulg2MothraCapsuleServiceHost,
+  admitUlg2CapsuleTile,
+  createUlg2MothraCapsuleHostFactory,
+  createUlg2MothraServiceManifest,
+  decodeMothraBlockMask,
+  decodeUlgWorldV2Capsule,
+  encodeUlgWorldV2Capsule,
+  loadMothraPolicyWasmModule
+} from './Ulg2MothraCapsuleAdapter.js';
