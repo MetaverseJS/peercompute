@@ -4,6 +4,14 @@ Concise reverse-chronological record of durable PeerCompute progress, decisions,
 
 > **Historical archive:** Pre-`vibe-plan` granular logs and test run logs are preserved in Git history at commit `c5c24a76` (`git show c5c24a76:plan/log.md` and `git show c5c24a76:plan/tests.md`).
 
+## 2026-12-12
+
+- **Replaced 9 legacy physics demos in PeerCompute launcher overview with ULG overview preview + 11 direct ULG demos, individual guides, and 3-link action layout (`feature/ulg-launcher-overview`):**
+  - Removed `Schrodinger`, `RoadVector` (`motorcycle`), `EarthGrid` (`earth`), `WXGlobe`, `Multiscale Ladder`, `PPF Contact Solver (WebGpuPhys)`, `MPM Visual (WebGpuPhys)`, `Dynamics (WebGpuPhys)`, and `Universes` from `demos/gallery/catalog.json` and regenerated `docs/index.html` / `docs/guides/` (preserving underlying `demos/` sources and builds), and switched the hero `.globe-plate` to `PlanetGen`.
+  - Added a dedicated **`ULG — Universal Law Graph`** overview entry (`https://tsotchke-corporation.github.io/ulg/`) with a direct **`GitHub ↗`** link (`https://github.com/Tsotchke-Corporation/ulg`) right on its preview page, HTML card, guide toolbar, and framed window bar, followed by direct links to all 11 live ULG demos from `github.io/ulg` (`22` catalog demos total plus top `PeerCompute (GitHub)` source card).
+  - Authored 12 bespoke retro-terminal SVG thumbnails (`demos/gallery/static/assets/ulg-*.svg`) and 12 Mermaid-illustrated guides (`demos/gallery/guides/ulg/*/README.md`), updated `scripts/gallery-guides.mjs` to handle external `https://` demos cleanly and prune stale guide outputs, fixed `gallery.js` so same-origin query propagation never strips `?studio=1` from external ULG links, and upgraded every demo in both ExoWebTUI Desktop and the HTML directory to expose all three explicit actions (`Open demo`, `Open demo new tab ↗`, `Read guide`).
+  - Verified with `npm run build:gallery`, `scripts/gallery-guides.mjs --check`, `52/52` unit/release/ports tests, `15/15` headless Chrome Playwright gallery/guide/overlay/frame-effect tests (desktop `1366×900`, mobile `390×844`, and JS-off HTML directory), and `icc guard-diff` (`PASS`).
+
 ## 2026-11-25
 
 - **Restored `PeerCompute (GitHub)` at top of demo directory & committed conjecture calibration campaign (`main`, pushed to `origin/main`):**

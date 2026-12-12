@@ -67,12 +67,15 @@ async function mountDesktop(viewport, atlas) {
   } : null;
   const entries = [...atlas.querySelectorAll('[data-demo-dir]')].map(anchor => ({
     id: 'launch-' + anchor.dataset.demoDir + '-' + anchor.dataset.demoPath,
+    slug: anchor.dataset.demoSlug || null,
     title: anchor.querySelector('h2').textContent.trim(),
     description: anchor.querySelector('p').textContent.trim(),
     guide: anchor.dataset.guide,
     summary: anchor.querySelector('.demo-summary')?.textContent.trim() || anchor.querySelector('p').textContent.trim(),
     category: anchor.dataset.category,
     href: anchor.href,
+    externalDemo: anchor.dataset.externalDemo === '1',
+    repoUrl: anchor.dataset.repoUrl || null,
     liveGpu: anchor.dataset.liveGpu === '1',
     hostModule: anchor.dataset.hostModule || null,
     image: anchor.querySelector('img,canvas'),
@@ -108,6 +111,8 @@ async function mountDesktop(viewport, atlas) {
     if (target) { target.pendingAnchor = url.hash; openDemo(target.id); return; }
     if (['http:', 'https:', 'mailto:'].includes(url.protocol)) window.open(url, '_blank', 'noopener');
   }
+  const openExternal = href => window.open(href, '_blank', 'noopener');
+  const openNewTab = href => window.open(href, '_blank', 'noopener');
   // Register lightweight shell windows up front. The document library and
   // each README load only when the user opens a guide.
   const reader = new URL('./gallery-guide-reader.js', import.meta.url);
@@ -126,6 +131,9 @@ async function mountDesktop(viewport, atlas) {
                 return response.json();
               },
               follow, openAtlas, openDemo: () => openDemo(entry.id),
+              openNewTab: () => openNewTab(entry.href),
+              repoUrl: entry.repoUrl,
+              openExternal,
               openDiagram: options => openDiagram({ ...options, returnFocus: focusDesktop }),
             }));
             if (guide.pendingAnchor) guide.goToAnchor(guide.pendingAnchor);
@@ -148,7 +156,8 @@ async function mountDesktop(viewport, atlas) {
     guideRoutes.set(url.origin + url.pathname, guide);
   }
   const catalog = createCatalogWindow({ entries: catalogEntries, openDemo,
-    openExternal: href => window.open(href, '_blank', 'noopener'),
+    openNewTab,
+    openExternal,
     openSearch,
     openSettings: () => desktop.openWindow('settings'),
     openHtml: () => location.assign(plainUrl) });
@@ -382,7 +391,7 @@ async function mountDesktop(viewport, atlas) {
     // Programmatic activation (including assistive controls) uses the native windows here.
     atlas.addEventListener('click', event => {
       const anchor = event.target.closest('a[href]');
-      if (!anchor || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!anchor || anchor.target === '_blank' || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const entry = entries.find(demo => demo.href === anchor.href);
       if (entry) { event.preventDefault(); openDemo(entry.id); }
     }, options);

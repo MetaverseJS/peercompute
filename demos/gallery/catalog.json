@@ -33,14 +33,6 @@
     "hostModule": "./vibeslopdb/host.js"
   },
   {
-    "dir": "universes",
-    "title": "Universes",
-    "port": 5173,
-    "category": "Earth & space",
-    "description": "Generate galaxies and star systems across scales with shared compute workers.",
-    "image": "universes.png"
-  },
-  {
     "dir": "planetgen",
     "title": "PlanetGen",
     "port": 5173,
@@ -73,74 +65,12 @@
     "image": "daddygo.png"
   },
   {
-    "dir": "webgpuphys",
-    "title": "Dynamics (WebGpuPhys)",
-    "port": 5173,
-    "category": "Simulation",
-    "description": "Play with a particle-based dynamics engine in a WebGPU physics sandbox.",
-    "image": "webgpuphys.png",
-    "path": "/demos/toychest.html",
-    "guide": "dynamics"
-  },
-  {
-    "dir": "webgpuphys",
-    "title": "MPM Visual (WebGpuPhys)",
-    "port": 5173,
-    "category": "Simulation",
-    "description": "Experiment with particle materials, thermal effects, and MLS-MPM dynamics.",
-    "image": "mpm-visual.png",
-    "path": "/demos/mpm-visual.html",
-    "guide": "mpm"
-  },
-  {
-    "dir": "webgpuphys",
-    "title": "PPF Contact Solver (WebGpuPhys)",
-    "port": 5173,
-    "category": "Simulation",
-    "description": "Investigate collisions and friction with a GPU-accelerated contact solver.",
-    "image": "ppf-contact-solver.png",
-    "path": "/demos/ppf-contact-solver.html",
-    "guide": "ppf"
-  },
-  {
     "dir": "hyperborea",
     "title": "Hyperborea",
     "port": 5173,
     "category": "Worlds & games",
     "description": "Enter a WebXR-ready multiplayer scene backed by a shared GPU hub.",
     "image": "hyperborea.png"
-  },
-  {
-    "dir": "multiscale",
-    "title": "Multiscale Ladder",
-    "port": 5173,
-    "category": "Earth & space",
-    "description": "Travel from supergalactic structures to orbital clouds in a WebGPU simulation.",
-    "image": "multiscale.svg"
-  },
-  {
-    "dir": "wxglobe",
-    "title": "WXGlobe",
-    "port": 5173,
-    "category": "Earth & space",
-    "description": "Explore Earth’s elevation and ocean depths through global topographic contours.",
-    "image": "wxglobe.png"
-  },
-  {
-    "dir": "earth",
-    "title": "EarthGrid",
-    "port": 5173,
-    "category": "Earth & space",
-    "description": "Explore NOAA terrain, weather, roads, and buildings in a shared world.",
-    "image": "earth.png"
-  },
-  {
-    "dir": "motorcycle",
-    "title": "RoadVector",
-    "port": 5173,
-    "category": "Worlds & games",
-    "description": "Ride a particle-based motorcycle along real roads with simulated traffic.",
-    "image": "motorcycle.png"
   },
   {
     "dir": "fano-reactor",
@@ -151,11 +81,136 @@
     "image": "fano-reactor.svg"
   },
   {
-    "dir": "schrodinger",
-    "title": "Schrodinger",
-    "port": 5173,
+    "dir": "ulg",
+    "slug": "ulg",
+    "path": "/overview",
+    "title": "ULG — Universal Law Graph",
     "category": "Simulation",
-    "description": "Explore atoms, orbitals, and the properties of water and other materials.",
-    "image": "schrodinger.svg"
+    "description": "First-principles WebGPU multiscale physics suite spanning 40 orders of magnitude from nuclei to the cosmic web.",
+    "image": "ulg-overview.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/",
+    "repoUrl": "https://github.com/Tsotchke-Corporation/ulg",
+    "readme": "demos/gallery/guides/ulg/overview/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-desktop",
+    "path": "/desktop.html",
+    "title": "ULG ExoWebTUI Desktop",
+    "category": "Simulation",
+    "description": "Multi-window retro ExoWebTUI workstation hosting live ULG WebGPU labs with CRT/VHS shaders.",
+    "image": "ulg-desktop.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/desktop.html",
+    "readme": "demos/gallery/guides/ulg/desktop/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-universes",
+    "path": "/universes.html",
+    "title": "ULG Universes (40-OOM)",
+    "category": "Earth & space",
+    "description": "Zoom continuously across 40 orders of magnitude from the cosmic web to planets, cells, and atomic nuclei.",
+    "image": "ulg-universes.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/universes.html",
+    "readme": "demos/gallery/guides/ulg/universes/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-studio",
+    "path": "/index.html?studio=1",
+    "title": "ULG Continuum Studio (MLS-MPM)",
+    "category": "Simulation",
+    "description": "3D WebGPU Schroeder Spatial MLS-MPM fluids, rigid solids, phase change, refraction, and Cherenkov glow.",
+    "image": "ulg-studio.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/index.html?studio=1",
+    "readme": "demos/gallery/guides/ulg/studio/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-dynamics",
+    "path": "/dynamics.html",
+    "title": "ULG Material Dynamics",
+    "category": "Simulation",
+    "description": "Hybrid DLM rigid-body toychest coupled with localized WCSPH melting, buoyancy, brittle fracture, and GPU chemistry.",
+    "image": "ulg-dynamics.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/dynamics.html",
+    "readme": "demos/gallery/guides/ulg/dynamics/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-workshop",
+    "path": "/workshop.html",
+    "title": "ULG 3D Material Workshop",
+    "category": "Simulation",
+    "description": "Assemble emergent 3D machines from pure Gate 1–2 material primitives with coupled EM, steam, and neutronics.",
+    "image": "ulg-workshop.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/workshop.html",
+    "readme": "demos/gallery/guides/ulg/workshop/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-nuclear",
+    "path": "/nuclear-infrastructure.html",
+    "title": "ULG Nuclear Infrastructure",
+    "category": "Simulation",
+    "description": "First-principles WebGPU Tokamak, 3D Stellarator, Circular Collider, RBMK-1000 steam cycle, and Thorium MSR.",
+    "image": "ulg-nuclear.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/nuclear-infrastructure.html",
+    "readme": "demos/gallery/guides/ulg/nuclear/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-locomotive",
+    "path": "/locomotive.html",
+    "title": "ULG SNCF 242 A 1 Steam",
+    "category": "Simulation",
+    "description": "Drive André Chapelon’s 1946 3-cylinder compound steam locomotive with real firebox combustion and IAPWS-97 steam.",
+    "image": "ulg-locomotive.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/locomotive.html",
+    "readme": "demos/gallery/guides/ulg/locomotive/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-elements-lab",
+    "path": "/elements-lab.html",
+    "title": "ULG Material Physics Lab",
+    "category": "Simulation",
+    "description": "Interactive Z = 1..118 periodic table engine running 6 live WebGPU quantum-to-continuum simulations and backfeed.",
+    "image": "ulg-elements.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/elements-lab.html",
+    "readme": "demos/gallery/guides/ulg/elements-lab/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-organic-lab",
+    "path": "/organic-lab.html",
+    "title": "ULG Organic Chemistry Lab",
+    "category": "Simulation",
+    "description": "Explore live WebGPU Hückel π-orbitals, R/S chirality mirrors, reactive bond-order MD, and Belousov–Zhabotinsky waves.",
+    "image": "ulg-organic.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/organic-lab.html",
+    "readme": "demos/gallery/guides/ulg/organic-lab/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-life-lab",
+    "path": "/life-lab.html",
+    "title": "ULG Emergent Biology Lab",
+    "category": "Simulation",
+    "description": "Simulate protocell assembly, biopolymer folding, template evolution, Turing morphogenesis, and alien vivarium ecosystems.",
+    "image": "ulg-life.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/life-lab.html",
+    "readme": "demos/gallery/guides/ulg/life-lab/README.md"
+  },
+  {
+    "dir": "ulg",
+    "slug": "ulg-sodium-water-lab",
+    "path": "/ulg-apps/sodium-water-lab/sodium-water-lab.html",
+    "title": "ULG Sodium-Water Reacting Lab",
+    "category": "Simulation",
+    "description": "Zero-readback 3D WebGPU exothermic sodium-water reaction tank with live Eshkol (.esk) to WGSL law hot-swapping.",
+    "image": "ulg-sodium-water.svg",
+    "href": "https://tsotchke-corporation.github.io/ulg/ulg-apps/sodium-water-lab/sodium-water-lab.html",
+    "readme": "demos/gallery/guides/ulg/sodium-water-lab/README.md"
   }
 ]

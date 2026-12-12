@@ -80,7 +80,7 @@ test('desktop overlays preserve visible iframe contents and allow a second demo 
         await configure(page, server.baseUrl, mode);
         await page.route(url => url.pathname.endsWith('/fano-reactor/'),
           route => route.fulfill(fixture(colors.pink, 'First demo')));
-        await page.route(url => url.pathname.endsWith('/schrodinger/'), async route => {
+        await page.route(url => url.pathname.endsWith('/sneakywoods/'), async route => {
           await secondDemo;
           await route.fulfill(fixture(colors.green, 'Second demo'));
         });
@@ -117,13 +117,13 @@ test('desktop overlays preserve visible iframe contents and allow a second demo 
         // Focus the existing first demo before opening the second so accepting
         // the tab switcher returns to that original browsing context.
         await launch('fano-reactor');
-        await launch('schrodinger');
-        await page.waitForSelector('iframe[title="Schrodinger"]', { state: 'attached' });
+        await launch('sneakywoods');
+        await page.waitForSelector('iframe[title="SneakyWoods"]', { state: 'attached' });
         await page.keyboard.press('Tab');
         await page.waitForFunction(() => Array.from({ length: __desktop.stats().rows }, (_, i) => __desktop.row(i))
           .some(line => line.includes('> Fano Reactor')));
         startSecondDemo();
-        await page.frameLocator('iframe[title="Schrodinger"]').getByRole('textbox').waitFor({ state: 'attached' });
+        await page.frameLocator('iframe[title="SneakyWoods"]').getByRole('textbox').waitFor({ state: 'attached' });
         await expectPixels(page, [away], ([pixel]) => matches(pixel, colors.green),
           'the newly loaded second demo should display behind the open switcher');
         await page.keyboard.press('Enter');
@@ -160,16 +160,16 @@ test('desktop overlays preserve visible iframe contents and allow a second demo 
           return upload.apply(this, args);
         };
       });
-      for (const [dir, color] of [['fano-reactor', colors.pink], ['schrodinger', colors.green]]) {
+      for (const [dir, color] of [['fano-reactor', colors.pink], ['sneakywoods', colors.green]]) {
         await page.route(url => url.pathname.endsWith('/' + dir + '/'), route => route.fulfill(fixture(color, dir)));
       }
       await page.goto(server.baseUrl + '?prod=1');
       await page.waitForSelector('.exowebtui-ready', { state: 'attached' });
-      for (const [dir, color] of [['fano-reactor', colors.pink], ['schrodinger', colors.green]]) {
+      for (const [dir, color] of [['fano-reactor', colors.pink], ['sneakywoods', colors.green]]) {
         await page.locator(`a[data-demo-dir="${dir}"]`).evaluate(link => link.click());
         await expectPixels(page, [[600, 400]], ([pixel]) => matches(pixel, color), dir + ' should finish painting');
       }
-      for (const [title, color] of [['Fano Reactor', colors.pink], ['Schrodinger', colors.green]]) {
+      for (const [title, color] of [['Fano Reactor', colors.pink], ['SneakyWoods', colors.green]]) {
         const [x, y] = await page.evaluate(title => {
           window.switchPixels = [];
           const { columns, rows } = __desktop.stats();
@@ -203,7 +203,7 @@ test('edge and corner snaps refit together after a viewport resize and keep both
   const page = await browser.newPage({ viewport: { width: 1360, height: 810 },
     ignoreHTTPSErrors: true, reducedMotion: 'reduce' });
   await configure(page, server.baseUrl, 'shaders off');
-  for (const dir of ['fano-reactor', 'schrodinger']) {
+  for (const dir of ['fano-reactor', 'sneakywoods']) {
     await page.route(url => url.pathname.endsWith('/' + dir + '/'), route => route.fulfill(fixture(colors.gold, dir)));
   }
   await page.goto(server.baseUrl + '?prod=1');
@@ -230,12 +230,12 @@ test('edge and corner snaps refit together after a viewport resize and keep both
       const windows = __desktop.windows();
       // The controller can accept the snap one frame before its iframe is
       // laid out. Wait for that projection before using its width as a baseline.
-      for (const win of windows.filter(w => w.title === 'Fano Reactor' || w.title === 'Schrodinger')) {
+      for (const win of windows.filter(w => w.title === 'Fano Reactor' || w.title === 'SneakyWoods')) {
         const iframe = document.querySelector('iframe[title="' + win.title + '"]');
         if (!iframe || Math.abs(iframe.clientWidth - win.clientRect.width * innerWidth / columns) > 1) return false;
       }
       const rects = Object.fromEntries(windows.map(win => [win.title, win.rect]));
-      const top = rects.PeerCompute, left = rects['Fano Reactor'], right = rects.Schrodinger;
+      const top = rects.PeerCompute, left = rects['Fano Reactor'], right = rects.SneakyWoods;
       return top && left && right && top.column === 0 && top.row === 1 && top.width === columns &&
         top.height === Math.ceil((rows - 1) / 2) && left.column === 0 && left.width === Math.ceil(columns / 2) &&
         left.row === 1 + top.height && right.row === left.row && right.column === left.width &&
@@ -244,7 +244,7 @@ test('edge and corner snaps refit together after a viewport resize and keep both
   }
 
   await snap('PeerCompute', 'top');
-  for (const [dir, title, edge] of [['fano-reactor', 'Fano Reactor', 'left'], ['schrodinger', 'Schrodinger', 'right']]) {
+  for (const [dir, title, edge] of [['fano-reactor', 'Fano Reactor', 'left'], ['sneakywoods', 'SneakyWoods', 'right']]) {
     await page.locator('a[data-demo-dir="' + dir + '"]').evaluate(link => link.click());
     await page.frameLocator('iframe[title="' + title + '"]').getByRole('textbox').fill(title + ' draft');
     await snap(title, edge);
@@ -273,7 +273,7 @@ test('edge and corner snaps refit together after a viewport resize and keep both
   await page.setViewportSize({ width: 1000, height: 720 });
   await page.clock.runFor(400);
   await assertFitted();
-  for (const title of ['Fano Reactor', 'Schrodinger']) {
+  for (const title of ['Fano Reactor', 'SneakyWoods']) {
     assert.equal(await page.frameLocator('iframe[title="' + title + '"]').getByRole('textbox').inputValue(), title + ' draft');
   }
 });

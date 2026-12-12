@@ -32,7 +32,8 @@ function wrap(text, width) {
   return lines;
 }
 
-export function createCatalogWindow({ entries, openDemo, openExternal, openSearch, openSettings, openHtml }) {
+export function createCatalogWindow({ entries, openDemo, openNewTab, openExternal, openSearch, openSettings, openHtml }) {
+  const launchNewTab = openNewTab || openExternal;
   const categories = ['All', ...new Set(entries.filter(entry => !entry.external).map(entry => entry.category))];
   const images = new Map();
   let category = categories[0], search = '', filtered = entries;
@@ -220,12 +221,24 @@ export function createCatalogWindow({ entries, openDemo, openExternal, openSearc
         const actionText = entry.actionLabel || '[ Open link ↗ ]';
         link(x, actionRow, trim(actionText, available), () => openExternal?.(entry.href));
       } else {
-        link(x, actionRow, '[ Open demo ↗ ]', () => openDemo(entry.id));
-        const guideText = available >= 31 ? '[ Read guide ]' : '[Guide]';
-        if (available >= 16 + guideText.length) {
-          link(x + 16, actionRow, guideText, () => openDemo('guide-' + entry.id));
-        } else if (actionRow < lastBodyRow) {
-          link(x, ++actionRow, guideText, () => openDemo('guide-' + entry.id));
+        const actions = [
+          { label: '[ Open demo ]', action: () => openDemo(entry.id) },
+          { label: available >= 25 ? '[ Open demo new tab ↗ ]' : '[ New tab ↗ ]', action: () => launchNewTab?.(entry.href) },
+          { label: available >= 18 ? '[ Read guide ]' : '[Guide]', action: () => openDemo('guide-' + entry.id) },
+        ];
+        if (entry.repoUrl) {
+          actions.push({ label: '[ GitHub ↗ ]', action: () => openExternal?.(entry.repoUrl) });
+        }
+        let cursorX = x;
+        for (const item of actions) {
+          const text = trim(item.label, available);
+          if (cursorX > x && cursorX + text.length > x + available) {
+            if (actionRow >= lastBodyRow) break;
+            actionRow++;
+            cursorX = x;
+          }
+          link(cursorX, actionRow, text, item.action);
+          cursorX += text.length + 2;
         }
       }
       const previewTop = actionRow + 1;

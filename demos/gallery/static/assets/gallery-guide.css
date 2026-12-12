@@ -11,7 +11,8 @@ body.pc-guide, .pc-diagram-viewer {
 html:has(> body.pc-guide) { background: var(--guide-surface, #101918); color-scheme: var(--guide-scheme, dark); }
 body.pc-guide { box-sizing: border-box; max-width: 64rem; margin: 0 auto; padding: 1.2rem clamp(1rem, 4vw, 3.5rem) 5rem; font: 1rem/1.6 system-ui, sans-serif; }
 .pc-guide *, .pc-diagram-viewer * { box-sizing: border-box; }
-.pc-guide nav { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--rule); padding-bottom: .9rem; font: .9rem/1.5 ui-monospace, monospace; }
+.pc-guide nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; border-bottom: 1px solid var(--rule); padding-bottom: .9rem; font: .9rem/1.5 ui-monospace, monospace; }
+.pc-guide nav > a:first-child { margin-right: auto; }
 .pc-guide :is(a, summary) { color: var(--accent-ink); }
 .pc-guide :focus-visible, .pc-diagram-viewer :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .pc-guide main { overflow-wrap: anywhere; }

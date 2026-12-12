@@ -179,7 +179,7 @@ export function sceneSnapshot(id) {
       visible: canvas.getBoundingClientRect().width > 4 && canvas.getBoundingClientRect().height > 4 })),
     scrollWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth };
   const canvas = visible('canvas');
-  if (id === 'overview') return { ...base, ready: document.querySelectorAll('[data-demo-dir]').length === 19,
+  if (id === 'overview') return { ...base, ready: document.querySelectorAll('[data-demo-dir]').length === 22,
     cardCount: document.querySelectorAll('[data-demo-dir]').length };
   if (id === 'vibeslopdb') return { ...base, ready: Boolean(window.__vibeslopdb?.schemaWin?.stage?.getEntityNames?.().length >= 6),
     entities: window.__vibeslopdb?.schemaWin?.stage?.getEntityNames?.().length ?? 0 };
@@ -271,16 +271,22 @@ async function basicInteraction(page, id, { reducedPhysics = false } = {}) {
   }
   if (id === 'overview') {
     const links = await page.locator('[data-demo-dir]').evaluateAll((elements) => elements.map((element) => ({
-      demo: element.dataset.demoDir, href: element.href, title: element.textContent.trim().slice(0, 200), origin: location.origin,
+      demo: element.dataset.demoDir, href: element.href, externalDemo: element.dataset.externalDemo === '1',
+      title: element.textContent.trim().slice(0, 200), origin: location.origin,
     })));
-    assert.equal(links.length, 19, 'Gallery card count changed');
+    assert.equal(links.length, 22, 'Gallery card count changed');
     for (const link of links) {
       const target = new URL(link.href);
-      assert.equal(target.origin, link.origin, 'Built gallery points outside the Pages origin');
-      assert(target.pathname.startsWith(`${prefix}${link.demo}/`), 'Built gallery target escaped its nested demo path');
-      assert(PAGES_ROUTES.some((entry) => `${prefix}${entry.pathname}` === target.pathname), `Gallery route lacks acceptance: ${target.pathname}`);
+      if (link.externalDemo) {
+        assert.equal(target.origin, 'https://tsotchke-corporation.github.io', 'External ULG demo origin mismatch');
+        assert(target.pathname.startsWith('/ulg/'), 'External ULG demo path escaped /ulg/');
+      } else {
+        assert.equal(target.origin, link.origin, 'Built gallery points outside the Pages origin');
+        assert(target.pathname.startsWith(`${prefix}${link.demo}/`), 'Built gallery target escaped its nested demo path');
+        assert(PAGES_ROUTES.some((entry) => `${prefix}${entry.pathname}` === target.pathname), `Gallery route lacks acceptance: ${target.pathname}`);
+      }
     }
-    return { action: 'validate all gallery destinations including model/IPFS console', links };
+    return { action: 'validate all gallery destinations including model/IPFS console and ULG demos', links };
   }
   if (['cubechat', 'sneakywoods', 'hyperborea', 'hyperborea-cb'].includes(id)) {
     const game = id.startsWith('hyperborea') ? 'hyperborea' : id;

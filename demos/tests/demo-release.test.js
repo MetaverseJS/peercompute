@@ -93,34 +93,59 @@ test('docs index includes all demos and screenshots', () => {
     './sneakywoods/',
     './daddygo/',
     './fano-reactor/',
-    './schrodinger/',
     './planetgen/',
-    './wxglobe/',
-    './earth/',
-    './motorcycle/',
-    './multiscale/',
-    './universes/',
-    './webgpuphys/',
+    './netviz/',
     './vibeslopdb/',
-    './eshkols-in-space/'
+    './eshkols-in-space/',
+    'https://tsotchke-corporation.github.io/ulg/',
+    'https://tsotchke-corporation.github.io/ulg/desktop.html',
+    'https://tsotchke-corporation.github.io/ulg/universes.html',
+    'https://tsotchke-corporation.github.io/ulg/index.html?studio=1',
+    'https://tsotchke-corporation.github.io/ulg/dynamics.html',
+    'https://tsotchke-corporation.github.io/ulg/workshop.html',
+    'https://tsotchke-corporation.github.io/ulg/nuclear-infrastructure.html',
+    'https://tsotchke-corporation.github.io/ulg/locomotive.html',
+    'https://tsotchke-corporation.github.io/ulg/elements-lab.html',
+    'https://tsotchke-corporation.github.io/ulg/organic-lab.html',
+    'https://tsotchke-corporation.github.io/ulg/life-lab.html',
+    'https://tsotchke-corporation.github.io/ulg/ulg-apps/sodium-water-lab/sodium-water-lab.html',
+    'https://github.com/Tsotchke-Corporation/ulg'
   ];
   requiredLinks.forEach((href) => {
     assert.ok(html.includes(href), `docs index missing link: ${href}`);
+  });
+  const removedLinks = [
+    './schrodinger/',
+    './motorcycle/',
+    './earth/',
+    './wxglobe/',
+    './multiscale/',
+    './webgpuphys/',
+    './universes/'
+  ];
+  removedLinks.forEach((href) => {
+    assert.ok(!html.includes(href), `docs index should not list retired launcher link: ${href}`);
   });
   const requiredImages = [
     './assets/hyperborea.png',
     './assets/cubechat.png',
     './assets/sneakywoods.png',
     './assets/fano-reactor.svg',
-    './assets/schrodinger.svg',
-    './assets/multiscale.svg',
     './assets/planetgen.png',
-    './assets/wxglobe.png',
-    './assets/earth.png',
-    './assets/motorcycle.png',
-    './assets/webgpuphys.png',
     './assets/vibeslopdb.png',
-    './assets/eshkols-in-space.png'
+    './assets/eshkols-in-space.png',
+    './assets/ulg-overview.svg',
+    './assets/ulg-desktop.svg',
+    './assets/ulg-universes.svg',
+    './assets/ulg-studio.svg',
+    './assets/ulg-dynamics.svg',
+    './assets/ulg-workshop.svg',
+    './assets/ulg-nuclear.svg',
+    './assets/ulg-locomotive.svg',
+    './assets/ulg-elements.svg',
+    './assets/ulg-organic.svg',
+    './assets/ulg-life.svg',
+    './assets/ulg-sodium-water.svg'
   ];
   requiredImages.forEach((src) => {
     assert.ok(html.includes(src), `docs index missing image: ${src}`);
@@ -144,23 +169,30 @@ test('docs overview keeps expected tile order', () => {
     'CubeChat',
     'Eshkols in Space',
     'VibeSlopDB',
-    'Universes',
     'PlanetGen',
     'NetViz',
     'SneakyWoods',
     'Daddy Go!',
-    'Dynamics (WebGpuPhys)',
-    'MPM Visual (WebGpuPhys)',
-    'PPF Contact Solver (WebGpuPhys)',
     'Hyperborea',
-    'Multiscale Ladder',
-    'WXGlobe',
-    'EarthGrid',
-    'RoadVector',
     'Fano Reactor',
-    'Schrodinger'
+    'ULG — Universal Law Graph',
+    'ULG ExoWebTUI Desktop',
+    'ULG Universes (40-OOM)',
+    'ULG Continuum Studio (MLS-MPM)',
+    'ULG Material Dynamics',
+    'ULG 3D Material Workshop',
+    'ULG Nuclear Infrastructure',
+    'ULG SNCF 242 A 1 Steam',
+    'ULG Material Physics Lab',
+    'ULG Organic Chemistry Lab',
+    'ULG Emergent Biology Lab',
+    'ULG Sodium-Water Reacting Lab'
   ];
   assert.deepEqual(names, expected, 'docs overview tile order mismatch');
+  assert.equal((html.match(/class="card-action open-demo-link"/g) || []).length, expected.length);
+  assert.equal((html.match(/class="card-action open-tab-link"/g) || []).length, expected.length);
+  assert.equal((html.match(/class="guide-link"/g) || []).length, expected.length);
+  assert.match(html, /class="card-action repo-link" href="https:\/\/github\.com\/Tsotchke-Corporation\/ulg"/);
 });
 
 test('wxglobe release wiring is imagery-free and excludes retired weather data', () => {

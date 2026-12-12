@@ -13,7 +13,7 @@ test('published guides and launcher previews match the current demo READMEs', as
 });
 
 test('every catalog destination has a distinct illustrated HTML guide with working local links', async () => {
-  const expected = catalog.map(({ dir, guide }) => [dir, guide].filter(Boolean).join('-') + '.html');
+  const expected = catalog.map(entry => (entry.slug || [entry.dir, entry.guide].filter(Boolean).join('-')) + '.html');
   assert.equal(new Set(expected).size, catalog.length);
   assert.deepEqual((await readdir(guideDir)).filter(name => name.endsWith('.html')).sort(), [...expected].sort());
 
@@ -21,7 +21,7 @@ test('every catalog destination has a distinct illustrated HTML guide with worki
     const guide = new URL(file, guideDir);
     const html = await readFile(guide, 'utf8');
     const entry = catalog[i];
-    const sourcePath = ['demos', entry.dir, entry.guide, 'README.md'].filter(Boolean).join('/');
+    const sourcePath = entry.readme || ['demos', entry.dir, entry.guide, 'README.md'].filter(Boolean).join('/');
     const source = await readFile(new URL(sourcePath, root), 'utf8');
     const native = JSON.parse(await readFile(new URL(file.replace(/\.html$/, '.json'), guideDir), 'utf8'));
     assert.equal(native.markdown.trim(), source.trim(), file + ' preserves the original README for ExoWebTUI');
@@ -42,10 +42,20 @@ test('every catalog destination has a distinct illustrated HTML guide with worki
       assert.match(attributes, /src="\.\.\/assets\/[^"]+"/, file);
       assert.equal(body.trim(), '', file);
     }
-    const launch = /<a href="([^"]+)"[^>]*>Open demo in tab/.exec(html);
-    assert.ok(launch, file);
-    const destination = new URL('../' + entry.dir + (entry.path || '/'), guide);
-    assert.equal(new URL(launch[1], guide).href, destination.href, file);
+    const openDemo = /<a href="([^"]+)">Open demo<\/a>/.exec(html);
+    const openTab = /<a href="([^"]+)" target="_blank" rel="noopener">Open demo new tab/.exec(html);
+    assert.ok(openDemo, file + ' missing Open demo link');
+    assert.ok(openTab, file + ' missing Open demo new tab link');
+    const destination = entry.href
+      ? new URL(entry.href)
+      : new URL('../' + entry.dir + (entry.path || '/'), guide);
+    assert.equal(new URL(openDemo[1], guide).href, destination.href, file);
+    assert.equal(new URL(openTab[1], guide).href, destination.href, file);
+    if (entry.repoUrl) {
+      const repoLink = /<a href="([^"]+)" target="_blank" rel="noopener">GitHub/.exec(html);
+      assert.ok(repoLink, file + ' missing GitHub link');
+      assert.equal(repoLink[1], entry.repoUrl, file);
+    }
     for (const [, link] of html.matchAll(/(?:href|src)="(\.[^"]+)"/g)) {
       const target = new URL(link, guide);
       assert.ok(await stat(target), file + ' links to ' + link);

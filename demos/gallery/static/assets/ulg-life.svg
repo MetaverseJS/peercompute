@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Emergent Biology Lab schematic</title>
+  <desc id="desc">Protocell lipid vesicle, folding biopolymer helix, Turing morphogenesis waves, and alien vivarium ecosystem.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#061914" />
+      <stop offset="100%" stop-color="#020806" />
+    </linearGradient>
+    <radialGradient id="bio" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#061914" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#34d399" stroke-opacity="0.36" />
+  <rect x="36" y="34" width="332" height="40" rx="10" fill="#0d2a20" stroke="#34d399" stroke-opacity="0.58" />
+  <text x="52" y="60" fill="#dffff0" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">EMERGENT BIOLOGY LAB</text>
+  <circle cx="206" cy="196" r="96" fill="url(#bio)" />
+  <circle cx="206" cy="196" r="72" fill="none" stroke="#34d399" stroke-width="5" stroke-dasharray="10 6" />
+  <circle cx="206" cy="196" r="56" fill="none" stroke="#56c2ff" stroke-width="2.5" stroke-dasharray="6 5" />
+  <path d="M168 188 C184 156, 226 156, 242 188 C226 220, 184 220, 168 188 Z" fill="none" stroke="#facc15" stroke-width="2.5" />
+  <g stroke="#34d399" stroke-width="3" fill="none">
+    <path d="M352 146 Q408 110 464 146 T574 146" />
+    <path d="M352 196 Q408 232 464 196 T574 196" stroke="#56c2ff" />
+    <path d="M352 246 Q408 210 464 246 T574 246" stroke="#fb7185" />
+  </g>
+  <g fill="#facc15">
+    <circle cx="408" cy="128" r="5" />
+    <circle cx="464" cy="146" r="5" />
+    <circle cx="518" cy="164" r="5" />
+    <circle cx="408" cy="214" r="5" />
+    <circle cx="518" cy="228" r="5" />
+  </g>
+  <text x="50" y="318" fill="#c1ef81" font-size="12" font-family="IBM Plex Mono, monospace">PROTOCELLS · FOLDING · EVOLUTION · TURING SKIN · ALIEN VIVARIUM</text>
+</svg>

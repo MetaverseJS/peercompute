@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG ExoWebTUI Desktop schematic</title>
+  <desc id="desc">Retro multi-window scientific workstation hosting tiled WebGPU labs inside an ExoWebTUI CRT shell.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#09131c" />
+      <stop offset="100%" stop-color="#04080e" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#5de0d5" stroke-opacity="0.35" />
+  <rect x="28" y="28" width="584" height="26" rx="6" fill="#0f252d" stroke="#5de0d5" stroke-opacity="0.5" />
+  <text x="42" y="45" fill="#c1ef81" font-size="13" font-family="IBM Plex Mono, monospace" font-weight="700">⏻ ULG EXOWEBTUI DESKTOP</text>
+  <text x="438" y="45" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">CRT · VHS · DEGAUSS</text>
+  <rect x="34" y="68" width="320" height="176" rx="8" fill="#071821" stroke="#6cf7ff" stroke-width="2" />
+  <rect x="34" y="68" width="320" height="24" rx="8" fill="#12303c" />
+  <text x="48" y="84" fill="#d8ffe8" font-size="12" font-family="IBM Plex Mono, monospace">✦ UNIVERSES (40-OOM)        ─ □ ×</text>
+  <circle cx="194" cy="166" r="48" fill="none" stroke="#6cf7ff" stroke-width="2" stroke-dasharray="5 4" />
+  <circle cx="194" cy="166" r="24" fill="#133d4b" stroke="#c1ef81" stroke-width="2.5" />
+  <circle cx="248" cy="144" r="7" fill="#ffd166" />
+  <rect x="368" y="68" width="238" height="122" rx="8" fill="#0b1f1b" stroke="#c1ef81" stroke-width="2" />
+  <rect x="368" y="68" width="238" height="24" rx="8" fill="#1b3525" />
+  <text x="380" y="84" fill="#e6ffe8" font-size="12" font-family="IBM Plex Mono, monospace">◈ CONTINUUM STUDIO  ─ ×</text>
+  <path d="M388 164 Q436 118 486 154 T586 146" fill="none" stroke="#72f4a1" stroke-width="3" />
+  <path d="M388 176 Q436 134 486 168 T586 160" fill="none" stroke="#6cf7ff" stroke-width="2" />
+  <rect x="260" y="198" width="346" height="128" rx="8" fill="#121424" stroke="#ffd166" stroke-width="2" />
+  <rect x="260" y="198" width="346" height="24" rx="8" fill="#2c2414" />
+  <text x="274" y="214" fill="#ffe9a8" font-size="12" font-family="IBM Plex Mono, monospace">⚛ MATERIAL PHYSICS LAB · BACKFEED    ─ □ ×</text>
+  <g stroke="#ffd166" stroke-width="2" fill="none" opacity="0.85">
+    <ellipse cx="430" cy="272" rx="74" ry="26" />
+    <ellipse cx="430" cy="272" rx="74" ry="26" transform="rotate(60 430 272)" />
+    <ellipse cx="430" cy="272" rx="74" ry="26" transform="rotate(120 430 272)" />
+  </g>
+  <circle cx="430" cy="272" r="9" fill="#ff6f7d" />
+  <rect x="34" y="258" width="212" height="68" rx="8" fill="#0b1a22" stroke="#5de0d5" stroke-opacity="0.5" />
+  <text x="48" y="280" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">CROSS-LAB HANDOFFS</text>
+  <text x="48" y="299" fill="#b7d8d0" font-size="11" font-family="IBM Plex Mono, monospace">postMessage · Themes</text>
+  <text x="48" y="315" fill="#c1ef81" font-size="11" font-family="IBM Plex Mono, monospace">Tile · Snap · Mobile</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Organic Chemistry Lab schematic</title>
+  <desc id="desc">Aromatic ring with Huckel pi molecular orbital lobes, chiral mirror plane, and reactive bond-order dynamics.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#140c1f" />
+      <stop offset="100%" stop-color="#06040b" />
+    </linearGradient>
+    <radialGradient id="lobe" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6fb5" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#140c1f" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#ff6fb5" stroke-opacity="0.34" />
+  <rect x="36" y="34" width="332" height="40" rx="10" fill="#241335" stroke="#ff6fb5" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#ffe8f7" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">ORGANIC CHEMISTRY LAB</text>
+  <circle cx="242" cy="194" r="88" fill="url(#lobe)" />
+  <polygon points="242,126 300,160 300,228 242,262 184,228 184,160" fill="none" stroke="#6cf7ff" stroke-width="3.5" />
+  <circle cx="242" cy="194" r="38" fill="none" stroke="#ff6fb5" stroke-width="2.5" stroke-dasharray="6 5" />
+  <g fill="#0c1524" stroke="#c1ef81" stroke-width="2.5">
+    <circle cx="242" cy="126" r="10" />
+    <circle cx="300" cy="160" r="10" />
+    <circle cx="300" cy="228" r="10" />
+    <circle cx="242" cy="262" r="10" />
+    <circle cx="184" cy="228" r="10" />
+    <circle cx="184" cy="160" r="10" />
+  </g>
+  <line x1="370" y1="108" x2="370" y2="276" stroke="#ffd166" stroke-width="2" stroke-dasharray="6 6" />
+  <g stroke="#7effd2" stroke-width="2.5" fill="none">
+    <line x1="474" y1="194" x2="430" y2="148" />
+    <line x1="474" y1="194" x2="534" y2="152" />
+    <line x1="474" y1="194" x2="444" y2="254" />
+    <line x1="474" y1="194" x2="532" y2="246" />
+  </g>
+  <circle cx="474" cy="194" r="14" fill="#ff6fb5" />
+  <circle cx="430" cy="148" r="9" fill="#6cf7ff" />
+  <circle cx="534" cy="152" r="9" fill="#ffd166" />
+  <circle cx="444" cy="254" r="9" fill="#c1ef81" />
+  <circle cx="532" cy="246" r="9" fill="#ff9f68" />
+  <text x="50" y="318" fill="#c1ef81" font-size="12" font-family="IBM Plex Mono, monospace">HÜCKEL π-MO · R/S CHIRAL MIRROR · BOND-ORDER MD · BZ WAVES</text>
+</svg>

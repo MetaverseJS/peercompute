@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Material Dynamics schematic</title>
+  <desc id="desc">Hybrid rigid-body toychest with buoyant periodic-table solids, heated sphere, brittle shards, and WCSPH water bath.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#11121d" />
+      <stop offset="100%" stop-color="#05070c" />
+    </linearGradient>
+    <radialGradient id="heat" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff3b0" />
+      <stop offset="55%" stop-color="#ff6b35" />
+      <stop offset="100%" stop-color="#ff6b35" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#ffd166" stroke-opacity="0.32" />
+  <rect x="36" y="34" width="320" height="40" rx="10" fill="#231c12" stroke="#ffd166" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#fff0c2" font-size="20" font-family="IBM Plex Mono, monospace" font-weight="700">ULG MATERIAL DYNAMICS</text>
+  <rect x="78" y="102" width="484" height="184" rx="10" fill="#09131d" stroke="#5de0d5" stroke-width="2" />
+  <rect x="80" y="196" width="480" height="88" fill="#18608a" fill-opacity="0.58" />
+  <circle cx="318" cy="186" r="44" fill="url(#heat)" />
+  <circle cx="318" cy="186" r="24" fill="#ff9f43" stroke="#fff3b0" stroke-width="2.5" />
+  <rect x="128" y="168" width="48" height="40" rx="4" fill="#c1ef81" stroke="#e9ffd0" stroke-width="2" transform="rotate(-12 152 188)" />
+  <rect x="444" y="162" width="52" height="38" rx="4" fill="#a8e6ff" stroke="#ffffff" stroke-width="2" transform="rotate(14 470 181)" />
+  <rect x="190" y="232" width="44" height="38" rx="4" fill="#ffd166" stroke="#fff0b3" stroke-width="2" transform="rotate(8 212 251)" />
+  <polygon points="418,230 452,240 438,274 402,262" fill="#d97757" stroke="#ffc2a8" stroke-width="2" />
+  <text x="52" y="318" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">DLM SYMPLECTIC RIGIDS · WCSPH MELT &amp; BUOYANCY · BRITTLE FRACTURE</text>
+</svg>

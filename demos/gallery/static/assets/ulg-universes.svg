@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Universes 40-OOM schematic</title>
+  <desc id="desc">Logarithmic zoom through cosmic filaments, spiral galaxy, star system, planet surface, and atomic orbitals.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#060c1a" />
+      <stop offset="100%" stop-color="#02050a" />
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="54%" r="48%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.6" />
+      <stop offset="45%" stop-color="#56c2ff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#060c1a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#56c2ff" stroke-opacity="0.32" />
+  <circle cx="320" cy="196" r="145" fill="url(#core)" />
+  <g stroke="#56c2ff" stroke-opacity="0.6" fill="none">
+    <circle cx="320" cy="196" r="118" stroke-dasharray="6 6" stroke-width="1.8" />
+    <circle cx="320" cy="196" r="82" stroke-width="2" />
+    <circle cx="320" cy="196" r="46" stroke="#c1ef81" stroke-width="2" />
+    <path d="M168 122 Q268 164 320 196 T472 268" stroke="#7effd2" stroke-width="2" />
+    <path d="M174 268 Q272 220 320 196 T466 120" stroke="#ff9f68" stroke-width="1.8" />
+  </g>
+  <circle cx="320" cy="196" r="16" fill="#ffd166" />
+  <circle cx="402" cy="196" r="9" fill="#56c2ff" stroke="#e6ffe8" stroke-width="1.5" />
+  <circle cx="242" cy="156" r="6" fill="#c1ef81" />
+  <circle cx="436" cy="242" r="5" fill="#ff6f7d" />
+  <rect x="36" y="34" width="290" height="40" rx="10" fill="#0a1c2e" stroke="#56c2ff" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#e6f7ff" font-size="20" font-family="IBM Plex Mono, monospace" font-weight="700">ULG UNIVERSES (40-OOM)</text>
+  <text x="348" y="59" fill="#ffd166" font-size="13" font-family="IBM Plex Mono, monospace">10⁺²⁵ m ──► 10⁻¹⁵ m</text>
+  <g fill="#9be4ff" font-size="12" font-family="IBM Plex Mono, monospace">
+    <text x="48" y="314">L0 FLRW COSMOS · L1 GALAXY · L2-L3 STARS · L4 SPH WORLDS · L5-L7 MATTER</text>
+  </g>
+</svg>

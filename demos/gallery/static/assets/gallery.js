@@ -10,12 +10,19 @@ desktopUrl.searchParams.delete('view');
 document.querySelector('#return-desktop').href = desktopUrl.href;
 
 for (const demo of demos) {
-  const target = new URL(demo.href);
-  target.search = location.search;
-  demo.href = target.href;
+  const target = new URL(demo.href, location.href);
+  if (target.origin === location.origin) {
+    target.search = location.search;
+    demo.href = target.href;
+    const card = demo.closest('.card');
+    for (const action of card?.querySelectorAll('.open-demo-link, .open-tab-link') ?? []) {
+      action.href = target.href;
+    }
+  }
 }
 const featured = atlas.querySelector('[data-feature]');
-featured.href = demos.find(demo => demo.dataset.demoDir === featured.dataset.feature).href;
+const featuredTarget = demos.find(demo => demo.dataset.demoDir === featured?.dataset.feature);
+if (featured && featuredTarget) featured.href = featuredTarget.href;
 
 const search = atlas.querySelector('#search');
 const filters = atlas.querySelector('.filters');
@@ -27,7 +34,7 @@ function updateResults() {
   const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let matches = 0;
   for (const demo of demos) {
-    const text = (demo.dataset.demoDir + ' ' + demo.textContent).toLowerCase();
+    const text = [demo.dataset.demoDir, demo.dataset.demoSlug, demo.textContent].filter(Boolean).join(' ').toLowerCase();
     const inCategory = category === choices[0] || demo.dataset.category === category.textContent;
     const card = demo.closest('.card');
     card.hidden = !(inCategory && words.every(word => text.includes(word)));

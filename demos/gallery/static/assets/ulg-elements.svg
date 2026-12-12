@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Material Physics Lab schematic</title>
+  <desc id="desc">Periodic table quantum-to-continuum engine showing relativistic Dirac-Kohn-Sham electron orbitals, nuclear shell, and phase polytope.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#091620" />
+      <stop offset="100%" stop-color="#03080d" />
+    </linearGradient>
+    <radialGradient id="orb" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.65" />
+      <stop offset="55%" stop-color="#6cf7ff" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#091620" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#6cf7ff" stroke-opacity="0.32" />
+  <rect x="36" y="34" width="332" height="40" rx="10" fill="#0d2230" stroke="#6cf7ff" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#e6f9ff" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">MATERIAL PHYSICS LAB</text>
+  <circle cx="212" cy="196" r="96" fill="url(#orb)" />
+  <g fill="none" stroke-width="2.5">
+    <ellipse cx="212" cy="196" rx="88" ry="30" stroke="#6cf7ff" />
+    <ellipse cx="212" cy="196" rx="88" ry="30" stroke="#c1ef81" transform="rotate(60 212 196)" />
+    <ellipse cx="212" cy="196" rx="88" ry="30" stroke="#ffd166" transform="rotate(120 212 196)" />
+  </g>
+  <circle cx="212" cy="196" r="12" fill="#ff6f7d" />
+  <g fill="#0c1d28" stroke="#72f4a1" stroke-width="1.5">
+    <rect x="356" y="106" width="52" height="52" rx="6" />
+    <rect x="418" y="106" width="52" height="52" rx="6" />
+    <rect x="480" y="106" width="52" height="52" rx="6" stroke="#ffd166" />
+    <rect x="542" y="106" width="52" height="52" rx="6" />
+    <rect x="356" y="168" width="52" height="52" rx="6" />
+    <rect x="418" y="168" width="52" height="52" rx="6" stroke="#6cf7ff" />
+    <rect x="480" y="168" width="52" height="52" rx="6" />
+    <rect x="542" y="168" width="52" height="52" rx="6" />
+  </g>
+  <g fill="#e6ffe8" font-size="14" font-family="IBM Plex Mono, monospace" text-anchor="middle">
+    <text x="382" y="138">H</text>
+    <text x="444" y="138">Na</text>
+    <text x="506" y="138" fill="#ffd166">Au</text>
+    <text x="568" y="138">Hg</text>
+    <text x="382" y="200">Fe</text>
+    <text x="444" y="200" fill="#6cf7ff">Si</text>
+    <text x="506" y="200">U</text>
+    <text x="568" y="200">Og</text>
+  </g>
+  <text x="358" y="254" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">Z = 1..118 · 6 LIVE GPU TABS</text>
+  <text x="50" y="318" fill="#c1ef81" font-size="12" font-family="IBM Plex Mono, monospace">DIRAC-KS · FDTD OPTICS · MD PHONONS · RHF/NEB · POLYTOPE ATLAS</text>
+</svg>

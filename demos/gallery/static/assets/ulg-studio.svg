@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Continuum Studio MLS-MPM schematic</title>
+  <desc id="desc">3D Schroeder Spatial MLS-MPM chamber showing phase change, fluid waves, refracting solid blocks, and exact conservation ledgers.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#07171f" />
+      <stop offset="100%" stop-color="#03090e" />
+    </linearGradient>
+    <linearGradient id="fluid" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#5de0d5" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#17699a" stop-opacity="0.88" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#5de0d5" stroke-opacity="0.32" />
+  <rect x="36" y="34" width="356" height="40" rx="10" fill="#0d2630" stroke="#5de0d5" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#e2fffb" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">CONTINUUM STUDIO · MLS-MPM</text>
+  <rect x="86" y="106" width="468" height="176" rx="10" fill="#07131a" stroke="#72f4a1" stroke-width="2" />
+  <g stroke="#284c56" stroke-width="1">
+    <line x1="164" y1="106" x2="164" y2="282" />
+    <line x1="242" y1="106" x2="242" y2="282" />
+    <line x1="320" y1="106" x2="320" y2="282" />
+    <line x1="398" y1="106" x2="398" y2="282" />
+    <line x1="476" y1="106" x2="476" y2="282" />
+    <line x1="86" y1="164" x2="554" y2="164" />
+    <line x1="86" y1="222" x2="554" y2="222" />
+  </g>
+  <path d="M88 214 Q162 174 238 206 T392 198 T552 212 L552 280 L88 280 Z" fill="url(#fluid)" />
+  <rect x="190" y="144" width="64" height="54" rx="6" fill="#ff7f50" stroke="#ffd166" stroke-width="2.5" />
+  <rect x="366" y="160" width="76" height="58" rx="6" fill="#bceeff" fill-opacity="0.72" stroke="#e6fbff" stroke-width="2" />
+  <g fill="#ffd166" opacity="0.85">
+    <circle cx="222" cy="126" r="5" />
+    <circle cx="242" cy="118" r="4" />
+    <circle cx="204" cy="122" r="3.5" />
+  </g>
+  <text x="52" y="316" fill="#c1ef81" font-size="12" font-family="IBM Plex Mono, monospace">SCHROEDER SPATIAL · 2⁻ ¹⁴⁹ LEDGERS · MARCHING-CUBES SNELL REFRACTION</text>
+</svg>

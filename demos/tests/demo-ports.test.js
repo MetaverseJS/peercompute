@@ -165,8 +165,7 @@ test('wxglobe is wired as a first-class imagery-free Cesium demo', () => {
     assert.ok(script.includes('DEMOS_PORT:-5173'), 'dev launcher missing unified port 5173');
   });
 
-  assert.ok(docsIndex.includes('href="./wxglobe/"'), 'docs overview missing wxglobe link');
-  assert.ok(docsIndex.includes('data-demo-dir="wxglobe"'), 'docs overview missing wxglobe metadata');
+  assert.ok(!docsIndex.includes('href="./wxglobe/"'), 'docs overview should omit retired wxglobe launcher entry');
   assert.ok(docsIndex.includes('data-demo-port="5173"'), 'docs overview missing unified dev port');
 });
 
@@ -211,8 +210,8 @@ test('earth and motorcycle are first-class real-data demos with a shared backend
     assert.ok(script.includes('npm run dev:demos'));
     assert.ok(script.includes('DEMOS_PORT:-5173'));
   });
-  assert.ok(docsIndex.includes('href="./earth/"'));
-  assert.ok(docsIndex.includes('href="./motorcycle/"'));
+  assert.ok(!docsIndex.includes('href="./earth/"'), 'docs overview should omit retired earth launcher entry');
+  assert.ok(!docsIndex.includes('href="./motorcycle/"'), 'docs overview should omit retired motorcycle launcher entry');
   assert.ok(docsIndex.includes('data-demo-port="5173"'));
 });
 
@@ -445,8 +444,8 @@ test('multiscale ladder is wired as a first-class repo demo', () => {
     assert.ok(script.includes('DEMOS_PORT:-5173'), 'dev launcher missing unified port 5173');
   });
 
-  assert.ok(docsIndex.includes('href="./multiscale/"'), 'docs overview missing multiscale folder link');
-  assert.ok(docsIndex.includes('data-demo-dir="multiscale"'), 'docs overview missing multiscale demo metadata');
+  assert.ok(!docsIndex.includes('href="./multiscale/"'), 'docs overview should omit retired multiscale launcher entry');
+  assert.ok(docsIndex.includes('https://tsotchke-corporation.github.io/ulg/'), 'docs overview should expose ULG overview');
   assert.ok(docsIndex.includes('data-demo-port="5173"'), 'docs overview missing unified dev port');
 });
 

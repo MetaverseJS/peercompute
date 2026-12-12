@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG 3D Material Workshop schematic</title>
+  <desc id="desc">Emergent CAD machine assembly of interlocking gears, bearing sleeves, and multiphysics field couplings from pure material primitives.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#0b1716" />
+      <stop offset="100%" stop-color="#040908" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#c1ef81" stroke-opacity="0.32" />
+  <rect x="36" y="34" width="336" height="40" rx="10" fill="#13291e" stroke="#c1ef81" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#e6ffe8" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">3D MATERIAL WORKSHOP</text>
+  <g stroke="#c1ef81" stroke-width="3" fill="#0d221c">
+    <circle cx="220" cy="196" r="64" stroke-dasharray="14 8" />
+    <circle cx="220" cy="196" r="46" />
+    <circle cx="220" cy="196" r="16" stroke="#ffd166" />
+    <circle cx="344" cy="196" r="52" stroke="#6cf7ff" stroke-dasharray="12 7" />
+    <circle cx="344" cy="196" r="36" stroke="#6cf7ff" />
+    <circle cx="344" cy="196" r="14" stroke="#ff6f7d" />
+  </g>
+  <rect x="434" y="132" width="142" height="128" rx="10" fill="#0b1d24" stroke="#6cf7ff" stroke-width="2" />
+  <text x="450" y="158" fill="#ffd166" font-size="12" font-family="IBM Plex Mono, monospace">ZERO ROLE TAGS</text>
+  <text x="450" y="182" fill="#d8ffe8" font-size="11" font-family="IBM Plex Mono, monospace">• PPF Contacts</text>
+  <text x="450" y="202" fill="#d8ffe8" font-size="11" font-family="IBM Plex Mono, monospace">• Maxwell EM</text>
+  <text x="450" y="222" fill="#d8ffe8" font-size="11" font-family="IBM Plex Mono, monospace">• 2-Group N-Flux</text>
+  <text x="450" y="242" fill="#d8ffe8" font-size="11" font-family="IBM Plex Mono, monospace">• IAPWS-97 Steam</text>
+  <text x="52" y="318" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">EMERGENT MACHINES FROM GATE 1–2 PRIMITIVES + ESHKOL DISTILLER</text>
+</svg>

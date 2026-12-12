@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Marked } from 'marked';
@@ -9,10 +9,12 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const pages = path.join(root, 'docs');
 const galleryStatic = path.join(root, 'demos/gallery/static');
 const catalog = JSON.parse(await readFile(path.join(root, 'demos/gallery/catalog.json'), 'utf8'));
+const isExternalUrl = href => /^https?:\/\//i.test(String(href || ''));
 const guides = catalog.map(entry => {
-  const slug = [entry.dir, entry.guide].filter(Boolean).join('-');
-  const readme = path.join('demos', entry.dir, entry.guide || '', 'README.md');
-  return { ...entry, slug, readme, href: './' + entry.dir + (entry.path || '/') };
+  const slug = entry.slug || [entry.dir, entry.guide].filter(Boolean).join('-');
+  const readme = entry.readme || path.join('demos', entry.dir, entry.guide || '', 'README.md');
+  const href = entry.href || ('./' + entry.dir + (entry.path || '/'));
+  return { ...entry, slug, readme, href, externalDemo: isExternalUrl(href) };
 });
 const byReadme = new Map(guides.map(entry => [entry.readme, entry]));
 const outputs = new Map();
@@ -104,12 +106,16 @@ async function renderGuide(entry) {
   }
   const content = markdown.parser(tokens);
   if (!diagrams.length) throw new Error('Expected a Mermaid architecture diagram');
+  const demoHref = entry.externalDemo ? entry.href : '.' + entry.href;
+  const repoNavLink = entry.repoUrl
+    ? `<a href="${escape(entry.repoUrl)}" target="_blank" rel="noopener">GitHub ↗</a>`
+    : '';
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escape(entry.title)} guide · PeerCompute</title><link rel="stylesheet" href="../assets/gallery-guide.css">
 <script type="module" src="../assets/gallery-guide-theme.js"></script>
 <script type="module" src="../assets/gallery-diagram.js"></script></head>
-<body class="pc-guide"><nav aria-label="Demo navigation"><a href="../">← PeerCompute</a><a href=".${escape(entry.href)}" target="_blank" rel="noopener">Open demo in tab ↗</a></nav>
+<body class="pc-guide"><nav aria-label="Demo navigation"><a href="../">← PeerCompute</a><a href="${escape(demoHref)}">Open demo</a><a href="${escape(demoHref)}" target="_blank" rel="noopener">Open demo new tab ↗</a>${repoNavLink}</nav>
 <main>${content}</main></body></html>\n`;
   outputs.set(path.join(pages, 'guides', entry.slug + '.html'), html);
   outputs.set(path.join(pages, 'guides', entry.slug + '.json'), JSON.stringify({ markdown: source, links, diagrams, images }) + '\n');
@@ -121,13 +127,19 @@ function card(entry, summary) {
   const picture = entry.image
     ? `<img src="./assets/${escape(entry.image)}" alt="" loading="lazy" decoding="async">`
     : '<canvas id="model-wave" width="600" height="210" aria-hidden="true"></canvas><span class="wave-label">IPFS → WebGPU</span>';
+  const portAttr = entry.port != null ? ` data-demo-port="${entry.port}"` : '';
   const liveGpuAttr = entry.liveGpu ? ' data-live-gpu="1"' : '';
   const hostModuleAttr = entry.hostModule ? ` data-host-module="${escape(entry.hostModule)}"` : '';
-  return `          <article class="card"><a class="demo-link" href="${escape(entry.href)}" data-demo-dir="${escape(entry.dir)}" data-demo-port="${entry.port}" data-demo-path="${escape(entry.path || '/')}" data-category="${escape(entry.category)}" data-guide="${guide}"${liveGpuAttr}${hostModuleAttr}>
+  const externalDemoAttr = entry.externalDemo ? ' data-external-demo="1"' : '';
+  const repoAttr = entry.repoUrl ? ` data-repo-url="${escape(entry.repoUrl)}"` : '';
+  const repoAction = entry.repoUrl
+    ? `<a class="card-action repo-link" href="${escape(entry.repoUrl)}" target="_blank" rel="noopener" aria-label="Open ${escape(entry.title)} on GitHub">GitHub ↗</a>`
+    : '';
+  return `          <article class="card"><a class="demo-link" href="${escape(entry.href)}" data-demo-dir="${escape(entry.dir)}"${portAttr} data-demo-path="${escape(entry.path || '/')}" data-demo-slug="${escape(entry.slug)}" data-category="${escape(entry.category)}" data-guide="${guide}"${liveGpuAttr}${hostModuleAttr}${externalDemoAttr}${repoAttr}>
             <div class="thumb ${escape(entry.dir)}">${picture}</div>
             <div class="card-body"><span class="category">${escape(entry.category)}</span><h2>${escape(entry.title)}</h2>
               <p>${escape(entry.description)}</p><p class="demo-summary" hidden>${escape(summary)}</p><span class="arrow" aria-hidden="true">↗</span></div>
-          </a><a class="guide-link" href="${guide}" aria-label="Read the ${escape(entry.title)} guide">Read guide</a></article>`;
+          </a><div class="card-actions"><a class="card-action open-demo-link" href="${escape(entry.href)}" aria-label="Open ${escape(entry.title)} demo">Open demo</a><a class="card-action open-tab-link" href="${escape(entry.href)}" target="_blank" rel="noopener" aria-label="Open ${escape(entry.title)} in a new tab">Open demo new tab ↗</a><a class="guide-link" href="${guide}" aria-label="Read the ${escape(entry.title)} guide">Read guide</a>${repoAction}</div></article>`;
 }
 
 const cards = [];
@@ -162,7 +174,26 @@ if (check) {
 }
 const slot = /(<!-- gallery cards -->)\n[\s\S]*?(\n *<!-- end gallery cards -->)/;
 if (!slot.test(html)) throw new Error('Gallery card markers are missing');
-outputs.set(indexPath, html.replace(slot, (_, start, end) => start + '\n' + cards.join('\n') + end));
+const updatedIndex = html.replace(slot, (_, start, end) => start + '\n' + cards.join('\n') + end);
+outputs.set(indexPath, updatedIndex);
+if (!check) {
+  const templateHtml = await readFile(templateIndexPath, 'utf8');
+  if (slot.test(templateHtml)) {
+    outputs.set(templateIndexPath, templateHtml.replace(slot, (_, start, end) => start + '\n' + cards.join('\n') + end));
+  }
+}
+const expectedGuideFiles = new Set(guides.flatMap(entry => [entry.slug + '.html', entry.slug + '.json']));
+const guideDir = path.join(pages, 'guides');
+try {
+  for (const name of await readdir(guideDir)) {
+    if ((name.endsWith('.html') || name.endsWith('.json')) && !expectedGuideFiles.has(name)) {
+      if (check) throw new Error('docs/guides/' + name + ' is stale. Run npm run build:gallery.');
+      await rm(path.join(guideDir, name));
+    }
+  }
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
 for (const [file, content] of outputs) {
   if (check) {
     if (!(await readFile(file)).equals(Buffer.from(content))) {

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG Nuclear Infrastructure schematic</title>
+  <desc id="desc">Toroidal tokamak plasma cross-section with helical magnetic coils and nuclear infrastructure workstation metrics.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#0b1020" />
+      <stop offset="100%" stop-color="#04060d" />
+    </linearGradient>
+    <radialGradient id="plasma" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff8ef5" stop-opacity="0.72" />
+      <stop offset="55%" stop-color="#56c2ff" stop-opacity="0.36" />
+      <stop offset="100%" stop-color="#0b1020" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#ff8ef5" stroke-opacity="0.34" />
+  <rect x="36" y="34" width="356" height="40" rx="10" fill="#1e132c" stroke="#ff8ef5" stroke-opacity="0.55" />
+  <text x="52" y="60" fill="#ffe8ff" font-size="19" font-family="IBM Plex Mono, monospace" font-weight="700">ULG NUCLEAR INFRASTRUCTURE</text>
+  <ellipse cx="320" cy="196" rx="192" ry="86" fill="url(#plasma)" />
+  <g fill="none" stroke-width="3">
+    <ellipse cx="320" cy="196" rx="176" ry="74" stroke="#56c2ff" />
+    <ellipse cx="320" cy="196" rx="132" ry="52" stroke="#ff8ef5" />
+    <ellipse cx="320" cy="196" rx="82" ry="28" stroke="#0b1020" fill="#060914" />
+    <ellipse cx="320" cy="196" rx="82" ry="28" stroke="#c1ef81" />
+    <path d="M160 170 C210 120, 430 120, 480 170" stroke="#ffd166" stroke-dasharray="8 6" stroke-width="2" />
+    <path d="M160 222 C210 272, 430 272, 480 222" stroke="#ffd166" stroke-dasharray="8 6" stroke-width="2" />
+  </g>
+  <text x="50" y="318" fill="#7effd2" font-size="12" font-family="IBM Plex Mono, monospace">TOKAMAK · STELLARATOR · COLLIDER · RBMK-1000 STEAM · THORIUM MSR</text>
+</svg>

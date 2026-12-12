@@ -54,7 +54,7 @@ function mediaFrame(key, asset, width, height) {
   return { columns, cells: [...Array(rows).fill(blank), caption] };
 }
 
-export function createGuideWindow({ id, title, href, load, openAtlas, openDemo, follow, openDiagram }) {
+export function createGuideWindow({ id, title, href, load, openAtlas, openDemo, openNewTab, repoUrl, openExternal, follow, openDiagram }) {
   const base = new URL(href, document.baseURI);
   let surface, model, data, media, request, error, disposed = false;
   let width = 1, height = 1, left = 1, targets = [], buttons = [], pendingAnchor;
@@ -147,9 +147,12 @@ export function createGuideWindow({ id, title, href, load, openAtlas, openDemo, 
 
   function toolbar(columns, palette) {
     const items = [
-      ['[← Back]', openAtlas], [columns >= 28 ? '[Open demo]' : '[Demo]', openDemo],
-      ['[HTML]', () => globalThis.open(base.href, '_blank', 'noopener')],
+      ['[← Back]', openAtlas],
+      [columns >= 34 ? '[Open demo]' : '[Demo]', openDemo],
     ];
+    if (openNewTab) items.push([columns >= 48 ? '[New tab ↗]' : '[Tab ↗]', openNewTab]);
+    if (repoUrl && openExternal) items.push(['[GitHub ↗]', () => openExternal(repoUrl)]);
+    items.push(['[HTML]', () => globalThis.open(base.href, '_blank', 'noopener')]);
     const row = ansiLineToCells('', columns, palette.surface);
     buttons = [];
     let x = 0;

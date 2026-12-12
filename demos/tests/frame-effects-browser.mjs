@@ -46,13 +46,13 @@ test('a resized foreground iframe and toolbar share the CRT effect without refoc
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1200, height: 820 }, ignoreHTTPSErrors: true });
   await selectCurvature(page, server.baseUrl);
-  await page.route(url => url.pathname.endsWith('/universes/'), route => route.fulfill({
+  await page.route(url => url.pathname.endsWith('/planetgen/'), route => route.fulfill({
     contentType: 'text/html', headers: { 'Cross-Origin-Embedder-Policy': 'credentialless' },
     body: '<body style="background:#112">',
   }));
   await openGallery(page, server.baseUrl);
-  await page.locator('a[data-demo-dir="universes"]').evaluate(link => link.click());
-  await page.frameLocator('iframe[title="Universes"]').locator('body').waitFor({ state: 'attached' });
+  await page.locator('a[data-demo-dir="planetgen"]').evaluate(link => link.click());
+  await page.frameLocator('iframe[title="PlanetGen"]').locator('body').waitFor({ state: 'attached' });
   const frame = await launchFano(page);
   const stage = page.locator('.pc-demo-stage[aria-label="Fano Reactor"]');
   const supported = await page.evaluate(() => 'drawElementImage' in CanvasRenderingContext2D.prototype);

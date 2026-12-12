@@ -20,9 +20,12 @@ async function assertFanoGuide(guide, summary) {
   const diagram = guide.locator('figure .diagram');
   assert.ok(await diagram.locator('svg').isVisible());
   assert.match(await diagram.locator('svg').textContent(), /norm defect/i);
-  const demo = guide.getByRole('link', { name: 'Open demo' });
+  const demo = guide.getByRole('link', { name: 'Open demo', exact: true });
   const target = await demo.evaluate(anchor => anchor.href);
   assert.equal(new URL(target).pathname.split('/').filter(Boolean).at(-1), 'fano-reactor');
+  const newTab = guide.getByRole('link', { name: /Open demo new tab/i });
+  assert.equal(await newTab.getAttribute('target'), '_blank');
+  assert.equal(await newTab.evaluate(anchor => anchor.href), target);
 }
 
 async function waitForCells(page, text) {
@@ -150,7 +153,7 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
     page.on('pageerror', error => errors.push(String(error)));
     const url = baseUrl + '?prod=1';
     await page.goto(url);
-    await waitForCells(page, '19 DEMOS');
+    await waitForCells(page, '22 DEMOS');
     await waitForCells(page, '› PeerCompute (GitHub)');
     assert.equal(await page.title(), 'PeerCompute');
     assert.equal(await page.evaluate(() => __desktop.windows().at(-1).title), 'PeerCompute');
@@ -169,13 +172,15 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
       { url: 'https://github.com/MetaverseJS/peercompute', target: '_blank', features: 'noopener' }
     ]);
     const anchors = await page.locator('[data-demo-dir]').evaluateAll(items => items.map(a => a.href));
-    assert.equal(new Set(anchors).size, 19);
+    assert.equal(new Set(anchors).size, 22);
+    assert.ok(anchors.includes('https://tsotchke-corporation.github.io/ulg/'), 'Catalog missing ULG overview URL');
+    assert.ok(anchors.includes('https://tsotchke-corporation.github.io/ulg/index.html?studio=1'), 'ULG Studio query string must be preserved');
     const menu = await page.evaluate(() => window.__desktop.menu().items);
     assert.deepEqual(menu.filter(item => item.id.startsWith('launch-')).map(item => item.href), anchors);
     for (const id of ['settings', 'themes', 'builder']) assert.ok(menu.some(item => item.id === id));
     const headings = await page.evaluate(() => {
       const lines = Array.from({ length: __desktop.stats().rows }, (_, i) => __desktop.row(i));
-      return { list: lines.findIndex(line => line.includes('19 DEMOS')),
+      return { list: lines.findIndex(line => line.includes('22 DEMOS')),
         preview: lines.findIndex(line => line.includes('PREVIEW')) };
     });
     assert.ok(touch ? headings.preview > headings.list : headings.preview === headings.list);
@@ -185,17 +190,72 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
     await clickCells(page, 'CubeChat', touch);
     await waitForCells(page, '› CubeChat');
     if (!touch) await page.waitForFunction(() => window.drewCubeThumbnail);
-    const actionPoint = await cellPoint(page, '[ Open demo ↗ ]');
+    const actionPoint = await cellPoint(page, '[ Open demo ]');
+    const newTabLabel = await page.evaluate(() =>
+      Array.from({ length: __desktop.stats().rows }, (_, row) => __desktop.row(row))
+        .some(row => row.includes('[ Open demo new tab ↗ ]')) ? '[ Open demo new tab ↗ ]' : '[ New tab ↗ ]');
+    const newTabPoint = await cellPoint(page, newTabLabel);
     const summaryPoint = await cellPoint(page, 'Walk up to');
     assert.ok(actionPoint[1] < summaryPoint[1], 'Open demo should be above the README overview');
+    assert.ok(newTabPoint[1] < summaryPoint[1], 'Open demo new tab should be above the README overview');
+    await clickCells(page, newTabLabel, touch);
+    assert.match((await page.evaluate(() => window.openedExternal.at(-1).url)), /\/cubechat\/\?prod=1$/);
     await clickCells(page, '› CubeChat', touch);
     assert.equal(await page.locator('iframe').count(), 0);
+    // Intercept external ULG overview fetch so iframe launch tests stay deterministic offline.
+    await page.route('https://tsotchke-corporation.github.io/ulg/', route => route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<!doctype html><title>ULG Overview</title><body><h1>ULG Overview Stub</h1></body>',
+    }));
+    // Verify dedicated ULG overview preview page: opens overview URL, has GitHub link, and opens its own guide.
+    await page.keyboard.press('/');
+    await page.getByRole('searchbox', { name: 'Find a demo' }).fill('ULG — Universal Law Graph');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await waitForCells(page, '1 DEMO');
+    await waitForCells(page, '› ULG — Universal Law Graph');
+    await waitForCells(page, '[ GitHub ↗ ]');
+    await clickCells(page, '[ GitHub ↗ ]', touch);
+    assert.deepEqual(await page.evaluate(() => window.openedExternal.at(-1)), {
+      url: 'https://github.com/Tsotchke-Corporation/ulg', target: '_blank', features: 'noopener'
+    });
+    await clickCells(page, newTabLabel, touch);
+    assert.deepEqual(await page.evaluate(() => window.openedExternal.at(-1)), {
+      url: 'https://tsotchke-corporation.github.io/ulg/', target: '_blank', features: 'noopener'
+    });
+    await clickCells(page, '[ Open demo ]', touch);
+    const ulgFrame = page.locator('iframe[title="ULG — Universal Law Graph"]');
+    await ulgFrame.waitFor({ state: 'attached' });
+    assert.equal(await ulgFrame.getAttribute('src'), 'https://tsotchke-corporation.github.io/ulg/');
+    const ulgStage = page.locator('.pc-demo-stage').filter({ has: ulgFrame });
+    assert.equal(await ulgStage.getByRole('link', { name: 'GitHub ↗' }).getAttribute('href'), 'https://github.com/Tsotchke-Corporation/ulg');
+    await ulgStage.getByRole('button', { name: 'Back to PeerCompute' }).click();
+    await waitForCells(page, '› ULG — Universal Law Graph');
+    const ulgGuideLabel = await page.evaluate(() =>
+      Array.from({ length: __desktop.stats().rows }, (_, row) => __desktop.row(row))
+        .some(row => row.includes('[ Read guide ]')) ? '[ Read guide ]' : '[Guide]');
+    await clickCells(page, ulgGuideLabel, touch);
+    await page.waitForFunction(() =>
+      __desktop.windows().some(w => w.title === 'ULG — Universal Law Graph guide' && w.active));
+    await waitForCells(page, 'Universal Law Graph (ULG)');
+    await clickCells(page, '[← Back]', touch);
+    await waitForCells(page, '› ULG — Universal Law Graph');
+    // Verify direct ULG Continuum Studio demo preserves ?studio=1 on new-tab launch.
+    await page.keyboard.press('/');
+    await page.getByRole('searchbox', { name: 'Find a demo' }).fill('Continuum Studio');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await waitForCells(page, '1 DEMO');
+    await waitForCells(page, '› ULG Continuum Studio');
+    await clickCells(page, newTabLabel, touch);
+    assert.deepEqual(await page.evaluate(() => window.openedExternal.at(-1)), {
+      url: 'https://tsotchke-corporation.github.io/ulg/index.html?studio=1', target: '_blank', features: 'noopener'
+    });
     await page.keyboard.press('/');
     await page.getByRole('searchbox', { name: 'Find a demo' }).fill('Fano Reactor');
     await page.getByRole('button', { name: 'Done' }).click();
     await waitForCells(page, '1 DEMO');
     await clickCells(page, '› Fano Reactor', touch);
-    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await page.locator('iframe[title="Fano Reactor"]').count(), 0);
     const guideLabel = await page.evaluate(() =>
       Array.from({ length: __desktop.stats().rows }, (_, row) => __desktop.row(row))
         .some(row => row.includes('[ Read guide ]')) ? '[ Read guide ]' : '[Guide]');
@@ -204,7 +264,7 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
       __desktop.windows().some(w => w.title === 'Fano Reactor guide' && w.active));
     await activeGuide();
     await waitForCells(page, 'Choose two algebraic atoms');
-    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await page.locator('iframe[title="Fano Reactor"]').count(), 0);
     if (!touch) {
       const standalone = await context.newPage();
       await standalone.goto(new URL('guides/fano-reactor.html', baseUrl).href);
@@ -247,7 +307,7 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
       await clickCells(page, '[← Back]');
       await waitForCells(page, '› Fano Reactor');
     }
-    await clickCells(page, '[ Open demo ↗ ]', touch);
+    await clickCells(page, '[ Open demo ]', touch);
     const frame = page.frameLocator('iframe[title="Fano Reactor"]');
     await frame.locator('#product-label').waitFor({ state: 'attached' });
     assert.match(await frame.locator('html').evaluate(() => location.href), /\/fano-reactor\/\?prod=1$/);
@@ -273,9 +333,17 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
     const firstCard = page.locator('#demos .card').first();
     assert.equal(await firstCard.locator('h2').textContent(), 'PeerCompute (GitHub)');
     assert.equal(await firstCard.locator('a').getAttribute('href'), 'https://github.com/MetaverseJS/peercompute');
-    assert.equal(await page.locator('a[data-demo-dir]:visible').count(), 19);
+    assert.equal(await page.locator('a[data-demo-dir]:visible').count(), 22);
+    assert.equal(await page.locator('a.open-demo-link:visible').count(), 22);
+    assert.equal(await page.locator('a.open-tab-link:visible').count(), 22);
     const guides = page.locator('a.guide-link:visible');
-    assert.equal(await guides.count(), 19);
+    assert.equal(await guides.count(), 22);
+    const ulgOverviewCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'ULG — Universal Law Graph' }) });
+    assert.equal(await ulgOverviewCard.locator('a.open-demo-link').getAttribute('href'), 'https://tsotchke-corporation.github.io/ulg/');
+    assert.equal(await ulgOverviewCard.locator('a.open-tab-link').getAttribute('href'), 'https://tsotchke-corporation.github.io/ulg/');
+    assert.equal(await ulgOverviewCard.locator('a.repo-link').getAttribute('href'), 'https://github.com/Tsotchke-Corporation/ulg');
+    const studioCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'ULG Continuum Studio (MLS-MPM)' }) });
+    assert.equal(await studioCard.locator('a.open-demo-link').getAttribute('href'), 'https://tsotchke-corporation.github.io/ulg/index.html?studio=1');
     if (javaScriptEnabled) {
       assert.equal(new URL(await page.locator('#return-desktop').getAttribute('href')).search, '?dev=1');
       await page.getByRole('button', { name: 'AI & network' }).click();
@@ -283,7 +351,7 @@ test('PeerCompute previews a selection, opens its guide or live demo, and preser
       assert.equal(await guides.count(), 3);
       await page.getByRole('searchbox').fill('xyz-unmatched');
       await page.getByRole('button', { name: 'Show all demos' }).click();
-      assert.equal(await page.locator('#result-count').textContent(), '19 demos');
+      assert.equal(await page.locator('#result-count').textContent(), '22 demos');
     }
     const fanoCard = page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Fano Reactor' }) });
     const fanoSummary = await fanoCard.locator('.demo-summary').textContent();
@@ -347,9 +415,9 @@ test('cold startup shows progress until the desktop paints or falls back to the 
     }
     if (failure) {
       await page.locator('#atlas').waitFor();
-      assert.equal(await page.locator('a[data-demo-dir]:visible').count(), 19);
+      assert.equal(await page.locator('a[data-demo-dir]:visible').count(), 22);
     } else {
-      await waitForCells(page, '19 DEMOS');
+      await waitForCells(page, '22 DEMOS');
       assert.equal(await page.locator('#atlas').isVisible(), false);
       await page.keyboard.press('ArrowDown');
       await waitForCells(page, '› Local Model Console');
@@ -376,7 +444,7 @@ test('the gallery starts with fast scrolling and random window effects and resto
     await page.waitForFunction(title => {
       const { rows } = __desktop.stats();
       const heading = Array.from({ length: rows }, (_, row) => __desktop.row(row))
-        .findIndex(line => line.includes('19 DEMOS'));
+        .findIndex(line => line.includes('22 DEMOS'));
       return heading >= 0 && __desktop.row(heading + 1).includes(title);
     }, expectedFirst);
   }
@@ -471,7 +539,7 @@ test('VibeSlopDB launches individual windows inside the PeerCompute ExoWebTUI de
   page.on('pageerror', error => errors.push(String(error)));
 
   await page.goto(baseUrl + '?prod=1');
-  await waitForCells(page, '19 DEMOS');
+  await waitForCells(page, '22 DEMOS');
   await page.keyboard.press('/');
   await page.getByRole('searchbox', { name: 'Find a demo' }).fill('VibeSlopDB');
   await page.getByRole('button', { name: 'Done' }).click();
@@ -479,7 +547,7 @@ test('VibeSlopDB launches individual windows inside the PeerCompute ExoWebTUI de
   await waitForCells(page, '› VibeSlopDB');
 
   // Launch VibeSlopDB as individual native PeerCompute ExoWebTUI windows (no nested desktop iframe!)
-  await clickCells(page, '[ Open demo ↗ ]');
+  await clickCells(page, '[ Open demo ]');
   await page.waitForFunction(() => {
     const ids = new Set(__desktop.windows().map(w => w.id));
     return ['vibeslopdb-schema', 'vibeslopdb-chat', 'vibeslopdb-query-1', 'vibeslopdb-carnage'].every(id => ids.has(id));
@@ -535,14 +603,14 @@ test('Eshkols in Space launches through the PeerCompute fused shader stack and r
   page.on('pageerror', error => errors.push(String(error)));
 
   await page.goto(baseUrl + '?prod=1');
-  await waitForCells(page, '19 DEMOS');
+  await waitForCells(page, '22 DEMOS');
   await page.keyboard.press('/');
   await page.getByRole('searchbox', { name: 'Find a demo' }).fill('Eshkols in Space');
   await page.getByRole('button', { name: 'Done' }).click();
   await waitForCells(page, '1 DEMO');
   await waitForCells(page, '› Eshkols in Space');
 
-  await clickCells(page, '[ Open demo ↗ ]');
+  await clickCells(page, '[ Open demo ]');
   const frameEl = page.locator('iframe[title="Eshkols in Space"]');
   await frameEl.waitFor({ state: 'attached', timeout: 20_000 });
   const stage = page.locator('.pc-demo-stage[aria-label="Eshkols in Space"]');

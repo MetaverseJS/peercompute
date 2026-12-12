@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-labelledby="title desc">
+  <title id="title">ULG — Universal Law Graph Overview</title>
+  <desc id="desc">Retro terminal multiscale diagram spanning femtometer nuclei through quantum chemistry, fluids, planets, and the 40-order-of-magnitude cosmic web.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#07131a" />
+      <stop offset="100%" stop-color="#03070b" />
+    </linearGradient>
+    <radialGradient id="glow" cx="56%" cy="54%" r="52%">
+      <stop offset="0%" stop-color="#6cf7ff" stop-opacity="0.34" />
+      <stop offset="60%" stop-color="#c1ef81" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#07131a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" rx="22" fill="url(#bg)" />
+  <rect x="16" y="16" width="608" height="328" rx="16" fill="none" stroke="#72f4a1" stroke-opacity="0.3" />
+  <circle cx="358" cy="196" r="145" fill="url(#glow)" />
+  <rect x="36" y="34" width="320" height="42" rx="10" fill="#0d2224" stroke="#c1ef81" stroke-opacity="0.55" />
+  <text x="52" y="61" fill="#e6ffe8" font-size="21" font-family="IBM Plex Mono, monospace" font-weight="700">ULG · UNIVERSAL LAW GRAPH</text>
+  <text x="52" y="96" fill="#7effd2" font-size="13" font-family="IBM Plex Mono, monospace">10⁻¹⁵ m NUCLEI ◄── 40 OOM WEBGPU ──► 10⁺²⁵ m COSMOS</text>
+  <g stroke="#5de0d5" stroke-width="2.5" fill="none" stroke-opacity="0.8">
+    <path d="M88 222 C164 132, 232 288, 320 198 C408 108, 476 266, 552 174" />
+    <line x1="88" y1="222" x2="552" y2="222" stroke="#c1ef81" stroke-dasharray="6 6" stroke-opacity="0.45" />
+  </g>
+  <g fill="#08161d" stroke-width="3">
+    <circle cx="88" cy="222" r="26" stroke="#ff6f7d" />
+    <circle cx="182" cy="176" r="24" stroke="#6cf7ff" />
+    <circle cx="276" cy="236" r="24" stroke="#72f4a1" />
+    <circle cx="370" cy="170" r="26" stroke="#ffd166" />
+    <circle cx="462" cy="228" r="24" stroke="#6cf7ff" />
+    <circle cx="552" cy="174" r="28" stroke="#c1ef81" />
+  </g>
+  <g fill="#e6ffe8" font-size="12" font-family="IBM Plex Mono, monospace" text-anchor="middle">
+    <text x="88" y="226">L7</text>
+    <text x="182" y="180">L6</text>
+    <text x="276" y="240">L5</text>
+    <text x="370" y="174">L4</text>
+    <text x="462" y="232">L2</text>
+    <text x="552" y="178">L0</text>
+  </g>
+  <g fill="#9fe8cb" font-size="11" font-family="IBM Plex Mono, monospace" text-anchor="middle">
+    <text x="88" y="266">NUCLEI</text>
+    <text x="182" y="142">DIRAC-KS</text>
+    <text x="276" y="278">MLS-MPM</text>
+    <text x="370" y="134">WORLDS</text>
+    <text x="462" y="270">STARS</text>
+    <text x="552" y="136">COSMOS</text>
+  </g>
+  <rect x="36" y="294" width="568" height="32" rx="8" fill="#0b1b20" stroke="#3c5e56" />
+  <text x="54" y="315" fill="#c1ef81" font-size="12" font-family="IBM Plex Mono, monospace">11 LIVE WEBGPU LABS · POLYTOPE ATLAS · PEERCOMPUTE + ESHKOL + MOONLAB</text>
+</svg>

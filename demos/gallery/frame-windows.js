@@ -167,18 +167,31 @@ export function createFrameWindows({
     direct.href = entry.href;
     direct.target = '_blank';
     direct.rel = 'noopener';
+    const rightGroup = document.createElement('span');
+    rightGroup.className = 'pc-demo-nav-group';
+    if (entry.repoUrl) {
+      const repo = document.createElement('a');
+      repo.textContent = 'GitHub ↗';
+      repo.href = entry.repoUrl;
+      repo.target = '_blank';
+      repo.rel = 'noopener';
+      rightGroup.append(repo);
+    }
+    rightGroup.append(direct);
     const mode = document.createElement('small');
     mode.textContent = 'Standard view';
     mode.hidden = true;
-    nav.append(atlas, mode, direct);
+    nav.append(atlas, mode, rightGroup);
     const frame = document.createElement('iframe');
     frame.title = entry.title;
     frame.name = FRAME_PREFIX + id;
     frame.allow = 'autoplay; camera; clipboard-write; cross-origin-isolated; display-capture; fullscreen; gamepad; geolocation; microphone; xr-spatial-tracking';
     frame.addEventListener('load', () => {
-      // This also handles the ordinary HTML overview when its JS is unavailable.
-      const url = frame.contentDocument?.URL;
-      if (url && isOverview(new URL(url))) returnToAtlas(id);
+      try {
+        // This also handles the ordinary HTML overview when its JS is unavailable.
+        const url = frame.contentDocument?.URL;
+        if (url && isOverview(new URL(url))) returnToAtlas(id);
+      } catch { /* Cross-origin demo frame. */ }
     });
     // A click on a background window raises it through the real window host.
     // Its iframe remains mounted, and only the active frame receives input.
