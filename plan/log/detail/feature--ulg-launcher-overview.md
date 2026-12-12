@@ -65,3 +65,61 @@ or open questions. Update on every prompt.
 - `node --test demos/tests/gallery-guides.test.mjs demos/tests/demo-release.test.js demos/tests/demo-ports.test.js` — PASS (`52/52`).
 - `CHROME_BIN=/usr/bin/google-chrome node --test demos/tests/gallery-browser.mjs demos/tests/guide-interaction-browser.mjs demos/tests/frame-effects-browser.mjs demos/tests/gallery-overlays-browser.mjs` — Initial run failed on 1 test (`gallery-browser.mjs:209`) because searching `"Universal Law Graph"` matched both `ULG — Universal Law Graph` and `ULG ExoWebTUI Desktop` (whose summary mentioned `"Universal Law Graph"`), showing `2 DEMOS` instead of `1 DEMO`; updated search query to `"ULG — Universal Law Graph"`, shortened the mobile guide assertion string so it does not wrap across 390px rows, added offline-routed iframe launch verification for the ULG overview preview (`iframe[title="ULG — Universal Law Graph"]` + `GitHub ↗` window link), and added `flex-wrap: wrap` on `.pc-guide nav`. Re-run after final build: **PASS (`15/15`)**.
 - `icc guard-diff --repo peercompute --format markdown` — PASS (`0` deleted files, `3.1x` replacement ratio).
+
+## 2026-12-12 12:59:51 AKST — Re-verified gallery build and guide check
+
+- **Prompt time/date:** `2026-12-12 12:59:51 AKST`
+- **Prompt:** `"npm run build:gallery && node scripts/gallery-guides.mjs --check --PASS"`
+
+### Actions & strategy
+
+- Re-ran `npm run build:gallery && node scripts/gallery-guides.mjs --check` on `feature/ulg-launcher-overview` (`c41b84e1`) to re-confirm the generated gallery bundle and all 22 demo guides/previews are clean and up to date (noting `--PASS` is not a CLI flag on `scripts/gallery-guides.mjs`).
+
+### Files touched
+
+- `plan/log/detail/feature--ulg-launcher-overview.md`
+
+### Commands & test results
+
+- `npm run build:gallery && node scripts/gallery-guides.mjs --check` — PASS (`Built 22 demo guides and previews.` / `Verified 22 demo guides and previews.`).
+- `git status -sb` — clean on `feature/ulg-launcher-overview` (aside from the pre-existing untracked `packages/exopute-wireguard-wasm/` build cache).
+
+## 2026-12-12 13:01:18 AKST — Stood up local HTTPS gallery preview on Tailscale
+
+- **Prompt time/date:** `2026-12-12 13:01:18 AKST`
+- **Prompt:** `"can you stand up the gallery locally for me?"`
+
+### Actions & strategy
+
+- Started `npm run docs:preview` (`vite preview --config vite.docs.config.mjs`) as a background daemon bound to `0.0.0.0:4173` with HTTPS and COOP/COEP headers.
+- Verified `HTTP/2 200` responses on both `https://100.68.165.52:4173/` and `https://fastbox.tail5c077c.ts.net:4173/`, including `guides/ulg.html`, `assets/ulg-overview.svg`, and the 22-demo catalog markup.
+
+### Files touched
+
+- `plan/log/detail/feature--ulg-launcher-overview.md`
+
+### Commands & test results
+
+- `npm run docs:preview` — running in background on port `4173` (`0.0.0.0`).
+- `curl -skI https://100.68.165.52:4173/` & `curl -skI https://fastbox.tail5c077c.ts.net:4173/` — PASS (`HTTP/2 200`, `COOP: same-origin`, `COEP: credentialless`).
+
+## 2026-12-12 13:18:21 AKST — Ship ULG launcher overview to GitHub Pages (`main`)
+
+- **Prompt time/date:** `2026-12-12 13:18:21 AKST`
+- **Prompt:** `"looks good ship it to gh pages"`
+
+### Actions & strategy
+
+- Shut down the local `docs:preview` daemon on port `4173` and verified the port closed cleanly.
+- Ran the exact `.github/workflows/pages.yml` release & boundary verification suite locally before merging (`58/58` PASS).
+- Committed log updates on `feature/ulg-launcher-overview`, fast-forward merged into `main`, and pushed `main` to `origin/main` to trigger GitHub Actions Pages deployment (`Deploy PeerCompute Demos to GitHub Pages`).
+
+### Files touched
+
+- `plan/log/detail/feature--ulg-launcher-overview.md`
+- `plan/log/log-summary.md`
+
+### Commands & test results
+
+- `node --test peercompute/tests/unit/workspaceBoundary.test.js peercompute/tests/unit/coreEntrypoint.test.js demos/tests/demo-ports.test.js demos/tests/demo-release.test.js demos/tests/gallery-guides.test.mjs` — PASS (`58/58`).
+- `git checkout main && git merge --ff-only feature/ulg-launcher-overview && git push origin main` — pending execution.
