@@ -1,6 +1,7 @@
 import {
   registerDefaultWorkerFactory,
   registerModelInferenceFactory,
+  registerMoonlabQuantumTileExecutor,
   registerPeerInferenceServiceFactory
 } from '../runtime/extensionRegistry.js';
 import { registerInferenceTaskModules } from './registerTaskModules.js';
@@ -84,10 +85,15 @@ function createInferenceComputeWorker() {
   return new Worker(new URL('./computeWorker.js', import.meta.url), { type: 'module' });
 }
 
+async function defaultMoonlabQuantumTileExecutor(params) {
+  const { runMoonlabQuantumTile } = await import('./mothraMoonlabBridge.js');
+  return runMoonlabQuantumTile(params);
+}
+
 /**
  * Register optional inference runtime plugins (ModelInferenceService,
  * PeerInferenceService, built-in `peercompute:*-inference` worker task loaders,
- * and the inference-enabled compute worker factory).
+ * the MoonLab quantum tile executor, and the inference-enabled compute worker factory).
  */
 export function registerInferenceRuntime() {
   if (registered) return;
@@ -96,6 +102,7 @@ export function registerInferenceRuntime() {
   registerModelInferenceFactory(defaultModelInferenceFactory);
   registerPeerInferenceServiceFactory(defaultPeerInferenceServiceFactory);
   registerDefaultWorkerFactory(createInferenceComputeWorker);
+  registerMoonlabQuantumTileExecutor(defaultMoonlabQuantumTileExecutor);
 }
 
 registerInferenceRuntime();

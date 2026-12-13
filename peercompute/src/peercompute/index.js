@@ -342,3 +342,21 @@ export { normalizeWorldKnowledgeRecord, worldKnowledgeStatus, WORLD_KNOWLEDGE_LI
 
 export * from './modelEvidence/index.js';
 export * from './capabilities/index.js';
+
+export {
+  ULG2_WORLD_SCHEMA,
+  ULG2_WORLD_ABI_VERSION,
+  ULG2_WORLD_ABI_FINGERPRINT,
+  ULG2_MOTHRA_CAPSULE_ADAPTER_SCHEMA,
+  ULG2_MOTHRA_CAPSULE_RESULT_SCHEMA,
+  ULG2_MOTHRA_CAPSULE_TELEMETRY_SCHEMA,
+  Ulg2MothraCapsuleRouter,
+  Ulg2MothraCapsuleServiceHost,
+  admitUlg2CapsuleTile,
+  createUlg2MothraCapsuleHostFactory,
+  createUlg2MothraServiceManifest,
+  decodeMothraBlockMask,
+  decodeUlgWorldV2Capsule,
+  encodeUlgWorldV2Capsule,
+  loadMothraPolicyWasmModule
+} from './serviceOrchestration/index.js';

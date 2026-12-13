@@ -1,0 +1,19 @@
+{
+  "package": "@tsotchkecorp/moonlab",
+  "version": "1.4.0",
+  "license": "MIT",
+  "source_tarball": "https://registry.npmjs.org/@tsotchkecorp/moonlab/-/moonlab-1.4.0.tgz",
+  "tarball_sha256": "524e1f154d6ad876c9f15c84d68d0f1aff70b65fae222381f160f19468d068ed",
+  "files": {
+    "LICENSE": "04e137e91c4f1190cfdc486343b93c11ea8b7debe039a418a45f215cf330f578",
+    "README.md": "2ff571f33c257e8a7bca3c6772245a40b40cb7c092715b8605047b9b6311307b",
+    "dist/chunk-NLN6PXJW.mjs": "5f2a96385081fffa8b747c8b8b512cee48b1393707b3a0e41035491cda016c49",
+    "dist/control-plane.mjs": "74ef9ae86e41ec3a6d08683150014455283faf15bb90a6e3ae809ee27f0557c8",
+    "dist/index.mjs": "c36ae635a2ad3f3d24e862c0066169979766bec94b662b2a096ef61246b668d1",
+    "dist/moonlab-mt.js": "9a18b8db786cae4065b0fb0a205604b13a04413c1b3ea820affd84762ade6c2b",
+    "dist/moonlab-mt.wasm": "e566f1b943334ed0f1b61e2f0c0e735ea83eec066dcca30dcbf06408a92fd27e",
+    "dist/moonlab.js": "97f2c149348cae72ddc28dcc0049e454a09839991c5a1d170615e90132dd9ce6",
+    "dist/moonlab.wasm": "2cca97b2e9b79b0ba1419f1dd8c39a6ce61147ea051663c439bc6c71ebe40bb8",
+    "package.json": "9a53f6034a8efa313cc16ed74ea167f910831adf494b247482fb30c23ab4f161"
+  }
+}
