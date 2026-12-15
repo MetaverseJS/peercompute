@@ -56,3 +56,21 @@
 - Vite ES browser library bundle of `peercompute/src/peercompute/core.js` (`worker: { format: 'es' }`) — **PASS (`5` files, `1,497,358` JS bytes, `0` `.wasm` files, `0` `node:*` imports)**.
 - `cd peercompute && npm pack --dry-run` — **PASS (`839.5 kB` tarball, `3.6 MB` unpacked, `238` files, zero vendored MoonLab/WASM bloat)**.
 - `icc guard-diff --repo peercompute --format markdown` — **PASS (`policy_deleted_lines: 3`, zero rollback risks)**.
+
+## 2026-12-14 18:29:55 AKST — Push branch and open PR #18 (unmerged)
+
+- **Prompt time/date:** `2026-12-14 18:29:55 AKST`
+- **Prompt:** `"open the PR but don't merge to main yet."`
+
+### Actions & strategy
+
+- Pushed `feat/mothra-clean-integration` (`9775bff5`) to `origin` (`MetaverseJS/peercompute`) and opened PR **https://github.com/MetaverseJS/peercompute/pull/18** targeting `main` (unmerged), cross-linking #17, `tsotchke/moonlab#51`, and `tsotchke/eshkol#1020`.
+
+### Files touched
+
+- `plan/log/detail/feat--mothra-clean-integration.md`
+
+### Commands & test results
+
+- `git push -u origin feat/mothra-clean-integration` — **PASS**.
+- `gh pr create --repo MetaverseJS/peercompute --base main --head feat/mothra-clean-integration ...` — **PASS** (`https://github.com/MetaverseJS/peercompute/pull/18`, open, not merged).
