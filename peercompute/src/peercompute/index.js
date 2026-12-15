@@ -119,6 +119,18 @@ export {
   createThroughputProfileScorers
 } from './networkManager/ThroughputTopologyPolicy.js';
 export {
+  CA_HEARTBEAT_BYTES,
+  CA_HEARTBEAT_MAGIC,
+  CA_LINK_TIER,
+  VivaldiCoordinate,
+  caEdgeConductance,
+  computeSosEffectivePressure,
+  decodeCAHeartbeat,
+  encodeCAHeartbeat,
+  rankNeighborsTMan,
+  selectWorkStealVictim
+} from './networkManager/CellularAutomataPrimitives.js';
+export {
   WorkMesh,
   WORK_MESH_SCHEMA,
   WORK_MESH_DEFAULTS
