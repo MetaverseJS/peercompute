@@ -9,18 +9,29 @@ const packageRoot = path.resolve(__dirname, '../..');
 const srcRoot = path.join(packageRoot, 'src/peercompute');
 
 const FORBIDDEN_CORE_SPECIFIERS = [
+  /^node:/,
   /(?:^|\/)inference(?:\/|$)/,
   /peercompute-diffusion-ort/,
   /onnxruntime-web/,
   /@huggingface\/transformers/,
   /@wllama\/wllama/,
-  /@kaminos\/webgpu-inference-kit/
+  /@kaminos\/webgpu-inference-kit/,
+  /@tsotchkecorp\/moonlab/,
+  /@tsotchkecorp\/eshkol-wasm/,
+  /\.wasm(?:$|\?)/
+];
+
+const FORBIDDEN_CORE_PATH_LITERALS = [
+  /(["'`])[^\r\n"'`]*\.\.\/inference\/[^\r\n"'`]*\1/g,
+  /(["'`])[^\r\n"'`]*\.wasm(?:\?[^\r\n"'`]*)?\1/g
 ];
 
 function collectImportGraph(entryFile) {
   const visited = new Set();
   const edges = [];
   const forbidden = [];
+  const forbiddenLiterals = [];
+  const unguardedBuffers = [];
 
   function walk(absFile) {
     const normalized = path.resolve(absFile);
@@ -52,10 +63,27 @@ function collectImportGraph(entryFile) {
         }
       }
     }
+
+    // Strip line/block comments before scanning path literals and Buffer usage.
+    const codeOnly = source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+
+    for (const litRe of FORBIDDEN_CORE_PATH_LITERALS) {
+      litRe.lastIndex = 0;
+      let litMatch;
+      while ((litMatch = litRe.exec(codeOnly)) !== null) {
+        forbiddenLiterals.push({ from: relFrom, literal: litMatch[0] });
+      }
+    }
+
+    if (/\bBuffer\./.test(codeOnly) && !/typeof\s+Buffer\s*!==\s*["']undefined["']/.test(codeOnly)) {
+      unguardedBuffers.push(relFrom);
+    }
   }
 
   walk(entryFile);
-  return { visited, edges, forbidden };
+  return { visited, edges, forbidden, forbiddenLiterals, unguardedBuffers };
 }
 
 test('peercompute/package.json exports ".", "./core", and "./inference"', () => {
@@ -73,7 +101,17 @@ test('peercompute/core has ZERO static, dynamic, or worker-URL import edges into
   assert.deepEqual(
     graph.forbidden,
     [],
-    `core.js must have zero inference/ORT/Transformers/Wllama edges, found: ${JSON.stringify(graph.forbidden)}`
+    `core.js must have zero node:*, inference, MoonLab/Eshkol, WASM, or ORT/Transformers/Wllama edges, found: ${JSON.stringify(graph.forbidden)}`
+  );
+  assert.deepEqual(
+    graph.forbiddenLiterals,
+    [],
+    `core.js graph must have zero ../inference/ or .wasm path literals, found: ${JSON.stringify(graph.forbiddenLiterals)}`
+  );
+  assert.deepEqual(
+    graph.unguardedBuffers,
+    [],
+    `core.js graph must not use unguarded Node Buffer calls, found: ${JSON.stringify(graph.unguardedBuffers)}`
   );
 
   // Also ensure none of the visited files reside inside src/peercompute/inference/
@@ -97,6 +135,16 @@ test('peercompute/core exports the full requested slim surface and fails closed 
     'NetworkManager',
     'DIRECT_UNICAST_PROTOCOL',
     'THROUGHPUT_TOPOLOGY_PROFILES',
+    'CA_LINK_TIER',
+    'CA_HEARTBEAT_MAGIC',
+    'CA_HEARTBEAT_BYTES',
+    'caEdgeConductance',
+    'encodeCAHeartbeat',
+    'decodeCAHeartbeat',
+    'VivaldiCoordinate',
+    'rankNeighborsTMan',
+    'computeSosEffectivePressure',
+    'selectWorkStealVictim',
     'WorkMesh',
     'WORK_MESH_SCHEMA',
     'WORK_MESH_DEFAULTS',
@@ -120,6 +168,14 @@ test('peercompute/core exports the full requested slim surface and fails closed 
 
   for (const name of requiredExports) {
     assert.ok(name in core && core[name] !== undefined, `core.js must export ${name}`);
+  }
+  const forbiddenCoreExports = [
+    'Ulg2MothraCapsuleAdapter',
+    'MothraTensorCorePool',
+    'loadVendoredMoonlab'
+  ];
+  for (const name of forbiddenCoreExports) {
+    assert.equal(name in core, false, `core.js must NOT export domain/inference symbol ${name}`);
   }
   assert.equal(core.serviceOrchestration.ChildWorkerLeaseManager, core.ChildWorkerLeaseManager);
   assert.equal(core.serviceOrchestration.ResourceLeaseBroker, core.ResourceLeaseBroker);
